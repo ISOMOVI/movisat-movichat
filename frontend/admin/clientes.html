@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>Clientes — Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    body { background:var(--bg2); font-family:'Inter',system-ui,sans-serif; }
+    .mobile-topbar { display:none; background:linear-gradient(135deg,var(--yellow) 0%,var(--green) 40%,var(--blue) 100%); padding:0 12px; height:var(--header-h); align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.15); position:sticky; top:0; z-index:50; }
+    .mobile-topbar img { height:30px; filter:brightness(0) invert(1); }
+
+    /* Toolbar */
+    .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:16px; }
+    .toolbar input, .toolbar select { padding:9px 12px; border-radius:8px; border:1.5px solid var(--border); background:var(--bg); color:var(--text); font-size:.85rem; min-height:44px; }
+    .toolbar input { flex:1; min-width:160px; }
+    .export-btns { display:flex; gap:6px; margin-left:auto; }
+
+    /* Sort headers */
+    .table th.sortable { cursor:pointer; user-select:none; }
+    .table th.sortable:hover { background:var(--bg3); }
+    .sort-icon { font-size:.7rem; margin-left:4px; opacity:.5; }
+    .sort-icon.active { opacity:1; color:var(--blue); }
+
+    /* Veículos drawer */
+    .drawer-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:300; }
+    .drawer-bg.open { display:block; }
+    .drawer { position:fixed; right:0; top:0; bottom:0; width:min(420px,100vw); background:var(--card); box-shadow:-4px 0 24px rgba(0,0,0,.2); display:flex; flex-direction:column; transform:translateX(100%); transition:transform .25s; z-index:301; }
+    .drawer.open { transform:translateX(0); }
+    .drawer-header { padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+    .drawer-header h3 { font-size:1rem; }
+    .drawer-body { flex:1; overflow-y:auto; padding:16px; }
+    .drawer-footer { padding:12px 16px; border-top:1px solid var(--border); display:flex; gap:8px; }
+    .veiculo-row { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border); }
+    .veiculo-placa { font-weight:700; font-size:.9rem; min-width:80px; }
+    .veiculo-apelido { flex:1; }
+    .veiculo-apelido input { width:100%; padding:6px 10px; border:1.5px solid var(--border); border-radius:6px; background:var(--bg); color:var(--text); font-size:.85rem; }
+    .veiculo-apelido input:focus { outline:none; border-color:var(--blue); }
+    .badge-inativo { background:var(--bg3); color:var(--text2); padding:2px 8px; border-radius:10px; font-size:.72rem; }
+    .drawer-tabs { display:flex; border-bottom:2px solid var(--border); margin-bottom:12px; }
+    .drawer-tab { flex:1; padding:10px; text-align:center; cursor:pointer; font-size:.85rem; font-weight:600; color:var(--text2); border-bottom:2px solid transparent; margin-bottom:-2px; }
+    .drawer-tab.active { color:var(--blue); border-bottom-color:var(--blue); }
+    .user-row { display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border); }
+    .user-info { flex:1; min-width:0; }
+    .user-nome { font-weight:600; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .user-login { font-size:.75rem; color:var(--text2); }
+    .badge-owner { background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:8px; font-size:.68rem; font-weight:700; }
+    .ign-on  { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--green); }
+    .ign-off { display:inline-block; width:9px; height:9px; border-radius:50%; background:#CBD5E1; }
+  </style>
+</head>
+<body>
+
+<div class="mobile-topbar" id="mobileTopbar">
+  <button class="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></button>
+  <img src="/static/img/movisat_logo.png" alt="Movisat">
+</div>
+
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><img src="/static/img/movisat_logo.png" alt="Movisat"></div>
+        <nav class="sidebar-nav">
+      <a href="/admin/"><i class="bi bi-house"></i> <span class="nav-lbl">Dashboard</span></a>
+      <a href="/admin/clientes" class="active"><i class="bi bi-building"></i> <span class="nav-lbl">Clientes</span></a>
+      <a href="/admin/consumo"><i class="bi bi-bar-chart-line"></i> <span class="nav-lbl">Consumo</span></a>
+      <a href="/admin/usuarios"><i class="bi bi-person"></i> <span class="nav-lbl">Usu&#225;rios</span></a>
+      <a href="/admin/logs"><i class="bi bi-bug"></i> <span class="nav-lbl">Logs</span> <span class="sidebar-badge" id="badgeErros" style="display:none">0</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="btn btn-secondary" onclick="logout()" style="width:100%"><i class="bi bi-box-arrow-right"></i> Sair</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+        <h1 class="page-title" style="margin:0">Clientes</h1>
+        <button class="btn btn-primary" onclick="abrirModal()"><i class="bi bi-plus-lg"></i> Novo Cliente</button>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="toolbar">
+        <input id="busca" placeholder="Buscar por nome ou login..." oninput="debounceCarregar()">
+        <select id="filtroAtivo" onchange="carregar()">
+          <option value="">Todos os status</option>
+          <option value="true">Ativos</option>
+          <option value="false">Inativos</option>
+        </select>
+        <div class="export-btns">
+          <button class="btn btn-secondary btn-sm" onclick="exportar('xlsx')" title="Exportar Excel"><i class="bi bi-file-earmark-spreadsheet"></i> XLSX</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportar('pdf')"  title="Exportar PDF"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="sortable" onclick="sortBy('nome')">Nome <span class="sort-icon" id="s-nome">↕</span></th>
+                <th class="sortable" onclick="sortBy('login')">Login <span class="sort-icon" id="s-login">↕</span></th>
+                <th>Veículos</th>
+                <th>KEY WESO</th>
+                <th class="sortable" onclick="sortBy('criado_em')">Criado em <span class="sort-icon" id="s-criado_em">↕</span></th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody">
+              <tr><td colspan="7" style="text-align:center;color:var(--text2);padding:32px">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="rodape" style="padding:10px 16px;font-size:.78rem;color:var(--text2);border-top:1px solid var(--border)"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal novo/editar cliente (E18 + E19 + E20) -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)fecharModal()">
+  <div class="modal">
+    <h3 id="modalTitle">Novo Cliente</h3>
+
+    <div class="section-title">Acesso MoviChat</div>
+    <div class="form-row">
+      <div class="form-group"><label>Nome da empresa *</label><input class="form-control" id="fNome" placeholder="Ex: Moto Help"></div>
+      <div class="form-group"><label>Login *</label><input class="form-control" id="fLogin" autocomplete="off" autocapitalize="none"></div>
+    </div>
+    <p id="senhaEditHint" style="display:none;font-size:.78rem;color:var(--text2);margin:0 0 10px">
+      Para alterar a senha do owner, use a aba <strong>Usuários</strong> no drawer do cliente.
+    </p>
+    <p id="senhaNovHint" style="font-size:.78rem;color:var(--text2);margin:0 0 10px">
+      A senha provisória do owner será gerada automaticamente e exibida após a criação.
+    </p>
+
+    <div class="section-title">Dados da empresa</div>
+    <div class="form-row">
+      <div class="form-group"><label>Razão Social</label><input class="form-control" id="fRazao" placeholder="Empresa Ltda"></div>
+      <div class="form-group"><label>CNPJ</label><input class="form-control" id="fCnpj" placeholder="00.000.000/0001-00" oninput="mascaraCnpj(this)"></div>
+    </div>
+
+    <div class="section-title">Contato</div>
+    <div class="form-row">
+      <div class="form-group"><label>Nome</label><input class="form-control" id="fContatoNome"></div>
+      <div class="form-group"><label>Telefone</label><input class="form-control" id="fContatoTel" type="tel"></div>
+    </div>
+    <div class="form-group"><label>E-mail</label><input class="form-control" id="fContatoEmail" type="email"></div>
+    <div class="form-group"><label>Observações</label><textarea class="form-control" id="fObs" rows="2" style="resize:vertical"></textarea></div>
+
+    <div class="section-title">KEY WESO <small style="text-transform:none;font-weight:400;color:var(--text2)">— fornecida pela WESO Tecnologia</small></div>
+    <div class="key-field">
+      <input class="form-control" id="fKey" type="password" placeholder="Cole a chave aqui" autocomplete="off">
+      <button class="btn btn-secondary btn-sm" onclick="validarKeyModal()">Validar →</button>
+    </div>
+    <div class="key-result" id="keyResult"></div>
+    <p style="font-size:.75rem;color:var(--text2);margin-top:5px">
+      <i class="bi bi-lightbulb"></i> Apenas a KEY WESO é necessária. Placas são importadas automaticamente. A KEY é criptografada ao salvar.
+    </p>
+
+    <div class="section-title">Inteligência Artificial</div>
+    <div class="form-group">
+      <label>Perfil de orientação da IA <small style="text-transform:none;font-weight:400;color:var(--text2)">— máx 400 caracteres</small></label>
+      <textarea class="form-control" id="fPerfil" rows="3" style="resize:vertical" placeholder="Ex: Foco em produtividade. Priorize alertas de velocidade acima de 2h."></textarea>
+    </div>
+    <div class="form-group" style="max-width:340px">
+      <label>Plano de IA</label>
+      <select class="form-control" id="fPlanoLLM">
+        <option value="1">Plano 1 — Somente banco (gratuito)</option>
+        <option value="2">Plano 2 — Groq + banco (recomendado)</option>
+        <option value="3">Plano 3 — DeepSeek + Groq + banco (completo)</option>
+      </select>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary btn-sm" onclick="abrirImportacao()" title="Importar via planilha"><i class="bi bi-upload"></i> Importar xlsx</button>
+      <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+      <button class="btn btn-primary" id="btnSalvar" onclick="salvarCliente()" disabled>Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal importação (E20) -->
+<div class="modal-bg" id="modalImport" onclick="if(event.target===this)fecharImportacao()">
+  <div class="modal">
+    <h3>Importar clientes via planilha</h3>
+    <p style="font-size:.84rem;color:var(--text2);margin-bottom:16px">
+      Baixe o modelo, preencha e importe. Campos obrigatórios: <strong>Nome, Login, Senha</strong>.
+    </p>
+    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+      <a class="btn btn-secondary btn-sm" href="/api/admin/clientes/template" download style="text-decoration:none"><i class="bi bi-download"></i> Baixar modelo .xlsx</a>
+    </div>
+    <div class="form-group">
+      <label>Selecionar arquivo</label>
+      <input type="file" accept=".xlsx" id="fileInput" class="form-control" onchange="importar()">
+    </div>
+    <div id="importResult" style="display:none"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="fecharImportacao()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal read-only veículo (E23) -->
+<div class="modal-bg" id="modalVeic" onclick="if(event.target===this)document.getElementById('modalVeic').classList.remove('open')">
+  <div class="modal">
+    <h3 id="modalVeicTitulo">Detalhes do Veículo</h3>
+    <div id="modalVeicBody" style="font-size:.86rem"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="document.getElementById('modalVeic').classList.remove('open')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Drawer veículos + usuários -->
+<div class="drawer-bg" id="drawerBg" onclick="fecharDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <h3 id="drawerTitulo">Cliente</h3>
+    <button class="btn btn-secondary btn-sm" onclick="fecharDrawer()" title="Fechar"><i class="bi bi-x-lg"></i></button>
+  </div>
+  <div class="drawer-tabs">
+    <div class="drawer-tab active" id="tabVeic" onclick="mudarAba('veic')"><i class="bi bi-truck"></i> Veículos</div>
+    <div class="drawer-tab" id="tabUsers" onclick="mudarAba('users')"><i class="bi bi-person"></i> Usuários</div>
+  </div>
+  <div class="drawer-body">
+    <!-- ABA VEÍCULOS -->
+    <div id="painelVeic">
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <input class="form-control" id="buscaVeic" placeholder="Placa ou apelido..." oninput="filtrarVeiculos()" style="flex:1">
+        <select id="filtroVeicAtivo" onchange="filtrarVeiculos()" style="padding:9px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-size:.82rem">
+          <option value="">Todos</option>
+          <option value="true">Ativos</option>
+          <option value="false">Inativos</option>
+        </select>
+      </div>
+      <div id="drawerLista"></div>
+    </div>
+    <!-- ABA USUÁRIOS -->
+    <div id="painelUsers" style="display:none">
+      <div id="userLimite" style="font-size:.78rem;color:var(--text2);margin-bottom:12px"></div>
+      <div id="userLista"></div>
+      <!-- Formulário inline de novo usuário -->
+      <div id="userForm" style="display:none;background:var(--bg2);border-radius:10px;padding:14px;margin-top:12px">
+        <div style="font-weight:600;font-size:.9rem;margin-bottom:10px" id="userFormTitulo">Novo usuário</div>
+        <input class="form-control" id="userNome" placeholder="Nome completo" style="margin-bottom:8px">
+        <input class="form-control" id="userLogin" placeholder="Login (único no sistema)" style="margin-bottom:8px">
+        <input class="form-control" id="userSenha" type="password" placeholder="Senha" style="margin-bottom:8px">
+        <input class="form-control" id="userCpf" placeholder="CPF (opcional)" style="margin-bottom:8px">
+        <input class="form-control" id="userTel" placeholder="Telefone (opcional)" style="margin-bottom:12px">
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-success btn-sm" style="flex:1" onclick="salvarUser()"><i class="bi bi-save"></i> Salvar</button>
+          <button class="btn btn-secondary btn-sm" onclick="cancelarUserForm()">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="drawer-footer" id="drawerFooter">
+    <button class="btn btn-success btn-sm" onclick="salvarApelidos()" style="flex:1"><i class="bi bi-save"></i> Salvar apelidos</button>
+    <button class="btn btn-secondary btn-sm" onclick="fecharDrawer()">Fechar</button>
+  </div>
+</div>
+
+<!-- Modal credenciais do novo Sub -->
+<div class="modal-bg" id="modalCredBg">
+  <div class="modal" style="max-width:440px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="margin:0"><i class="bi bi-check-circle" style="color:var(--green)"></i> Sub criado</h3>
+    </div>
+    <p style="font-size:.85rem;color:var(--text2);margin-bottom:16px">
+      Anote as credenciais abaixo — a senha provisória não será exibida novamente.
+    </p>
+    <table style="width:100%;border-collapse:collapse;font-size:.9rem;margin-bottom:16px">
+      <tr style="border-bottom:1px solid var(--border)">
+        <td style="padding:10px 4px;color:var(--text2);font-weight:600;width:120px">Login</td>
+        <td style="padding:10px 4px" id="credLogin">—</td>
+      </tr>
+      <tr>
+        <td style="padding:10px 4px;color:var(--text2);font-weight:600">Senha provisória</td>
+        <td style="padding:10px 4px;font-family:monospace;font-size:1rem;letter-spacing:.04em" id="credSenha">—</td>
+      </tr>
+    </table>
+    <div id="credBatch" style="display:none;font-size:.78rem;color:var(--text2);margin-bottom:12px;padding:8px;background:var(--bg2);border-radius:8px">
+      <i class="bi bi-hourglass-split"></i> Backfill histórico (30 dias) iniciado em background.
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="copiarCredenciais()"><i class="bi bi-clipboard"></i> Copiar</button>
+      <button class="btn btn-secondary" onclick="fecharCredenciais()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js?v=4"></script>
+<script>
+if (!getToken() || getTipo() !== 'admin') { window.location.href = '/'; throw new Error('auth'); }
+function escapeHtml(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+const mq = window.matchMedia('(max-width: 768px)');
+function checkMq() { document.getElementById('mobileTopbar').style.display = mq.matches ? 'flex' : 'none'; }
+mq.addEventListener('change', checkMq); checkMq();
+function toggleSidebar() { toggleSidebarGlobal(); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('open'); }
+document.documentElement.setAttribute('data-theme', 'light');
+
+let _clienteMap = {};
+
+// Sort state
+let sortCol = 'nome', sortDir = 'asc';
+let _editId = null;
+let _veicClienteId = null;
+let _veicDados = [];
+
+function sortBy(col) {
+  if (sortCol === col) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortCol = col; sortDir = 'asc'; }
+  document.querySelectorAll('.sort-icon').forEach(e => { e.textContent='↕'; e.classList.remove('active'); });
+  const el = document.getElementById(`s-${col}`);
+  if (el) { el.textContent = sortDir==='asc'?'↑':'↓'; el.classList.add('active'); }
+  carregar();
+}
+
+let _debTimer;
+function debounceCarregar() { clearTimeout(_debTimer); _debTimer = setTimeout(carregar, 300); }
+
+async function carregar() {
+  const busca   = document.getElementById('busca').value;
+  const ativo   = document.getElementById('filtroAtivo').value;
+  let url = `/admin/clientes?order=${sortCol}&direcao=${sortDir}`;
+  if (busca) url += `&busca=${encodeURIComponent(busca)}`;
+  if (ativo) url += `&ativo=${ativo}`;
+  const res = await api('GET', url);
+  if (!res || !res.ok) {
+    document.getElementById('tbody').innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--red);padding:32px"><i class="bi bi-exclamation-triangle"></i> Erro ao carregar. <a href=\"javascript:location.reload()\">Recarregar</a></td></tr>';
+    return;
+  }
+  const lista = await res.json();
+  lista.forEach(c => { _clienteMap[c.id] = c; });
+  const tb = document.getElementById('tbody');
+  document.getElementById('rodape').textContent = `${lista.length} cliente${lista.length!==1?'s':''}`;
+  if (!lista.length) { tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--text2);padding:32px">Nenhum resultado</td></tr>'; return; }
+  tb.innerHTML = lista.map(c => `
+    <tr>
+      <td><strong>${escapeHtml(c.nome)}</strong></td>
+      <td style="color:var(--text2)">${escapeHtml(c.login)}</td>
+      <td><button class="btn btn-secondary btn-sm" onclick="abrirVeiculos(${c.id})" title="Ver veículos"><i class="bi bi-truck"></i> ${c.veiculos}</button></td>
+      <td>${c.tem_key ? '<span style="color:var(--green)"><i class="bi bi-check-lg"></i></span>' : '<span style="color:var(--text2)">—</span>'}</td>
+      <td style="font-size:.8rem;color:var(--text2)">${c.criado_em ? new Date(c.criado_em).toLocaleDateString('pt-BR') : '—'}</td>
+      <td><span class="badge ${c.ativo?'badge-active':'badge-inactive'}">${c.ativo?'Ativo':'Inativo'}</span></td>
+      <td><div class="actions">
+        <button class="btn btn-secondary btn-sm" onclick="syncCliente(${c.id})" title="Sincronizar"><i class="bi bi-arrow-clockwise"></i></button>
+        <button class="btn btn-warning btn-sm" onclick="editarCliente(${c.id})" title="Editar"><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-${c.ativo?'danger':'success'} btn-sm" onclick="toggleAtivo(${c.id},${c.ativo})" title="${c.ativo?'Desativar':'Ativar'}"><i class="bi bi-${c.ativo?'pause-circle':'play-circle'}"></i></button>
+      </div></td>
+    </tr>`).join('');
+}
+
+async function syncCliente(id) {
+  toast('Sincronizando...');
+  const res = await api('POST', `/admin/sync/${id}`);
+  if (!res) { toast('Erro de conexão'); return; }
+  const d = await res.json();
+  toast(res.ok ? `Sincronizado` : `Erro: ${d.detail}`);
+  if (res.ok) carregar();
+}
+
+async function toggleAtivo(id, ativo) {
+  const res = await api('PUT', `/admin/clientes/${id}`, { ativo: !ativo });
+  if (!res || !res.ok) { toast('Erro'); return; }
+  toast(ativo ? 'Cliente desativado' : 'Cliente ativado'); carregar();
+}
+
+// Modal
+// Máscara CNPJ
+function mascaraCnpj(el) {
+  let v = el.value.replace(/\D/g,'');
+  if (v.length > 14) v = v.slice(0,14);
+  v = v.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3')
+       .replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2');
+  el.value = v;
+}
+
+function abrirModal() {
+  _editId = null;
+  document.getElementById('modalTitle').textContent = 'Novo Cliente';
+  document.getElementById('senhaEditHint').style.display = 'none';
+  document.getElementById('senhaNovHint').style.display = '';
+  document.getElementById('btnSalvar').disabled = true;
+  ['fNome','fLogin','fKey','fRazao','fCnpj','fContatoNome','fContatoTel','fContatoEmail','fObs','fPerfil'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('fPlanoLLM').value = '2';
+  document.getElementById('keyResult').style.display='none';
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function abrirImportacao() {
+  document.getElementById('modalBg').classList.remove('open');
+  document.getElementById('importResult').style.display='none';
+  document.getElementById('fileInput').value='';
+  document.getElementById('modalImport').classList.add('open');
+}
+function fecharImportacao() { document.getElementById('modalImport').classList.remove('open'); }
+
+async function importar() {
+  const file = document.getElementById('fileInput').files[0];
+  if (!file) return;
+  const el = document.getElementById('importResult');
+  el.style.display='block'; el.innerHTML='<p style="color:var(--text2)">Processando...</p>';
+  const fd = new FormData(); fd.append('file', file);
+  const res = await fetch('/api/admin/clientes/importar', {
+    method:'POST', headers:{'Authorization':`Bearer ${getToken()}`}, body:fd
+  });
+  const d = await res.json();
+  if (!res.ok) { el.innerHTML=`<p style="color:var(--red)">Erro: ${d.detail}</p>`; return; }
+  let html = `<div style="margin-bottom:10px">
+    <span class="badge badge-active">${d.importados} importados</span>
+    ${d.erros.length?`<span class="badge badge-error" style="margin-left:8px">${d.erros.length} erros</span>`:''}
+  </div>`;
+  if (d.erros.length) {
+    html += `<div style="max-height:150px;overflow-y:auto">`+
+      d.erros.map(e=>`<div style="font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border);color:var(--red)">Linha ${e.linha}: ${e.motivo}</div>`).join('')+'</div>';
+  }
+  el.innerHTML=html;
+  if (d.importados>0) carregar();
+}
+
+// E23 — modal read-only veículo
+async function verVeiculo(id) {
+  const placa = (_veicDados.find(v => v.id === id) || {}).placa || id;
+  const res = await api('GET', `/admin/veiculos/${id}/posicoes`);
+  document.getElementById('modalVeicTitulo').textContent = `Veículo: ${placa}`;
+  const el = document.getElementById('modalVeicBody');
+  if (!res || !res.ok) { el.innerHTML='<p style="color:var(--text2)">Sem dados disponíveis.</p>'; }
+  else {
+    const d = await res.json();
+    el.innerHTML = d.length ? `
+      <p style="font-size:.78rem;color:var(--text2);margin-bottom:8px">Últimas ${d.length} posições (somente leitura)</p>
+      <div style="overflow-x:auto;max-height:280px;overflow-y:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:.8rem">
+        <thead><tr style="background:var(--bg2)">
+          <th style="padding:6px 10px;text-align:left">Data/Hora</th>
+          <th style="padding:6px 10px">Vel.</th>
+          <th style="padding:6px 10px">Ignição</th>
+          <th style="padding:6px 10px;text-align:left">Local</th>
+          <th style="padding:6px 10px;text-align:left">Evento</th>
+        </tr></thead>
+        <tbody>`+d.map(p=>`<tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:6px 10px;white-space:nowrap">${escapeHtml(p.coletado_em)||'—'}</td>
+          <td style="padding:6px 10px;text-align:center">${p.velocidade||0}km/h</td>
+          <td style="padding:6px 10px;text-align:center"><span class="${p.ignicao?'ign-on':'ign-off'}" title="${p.ignicao?'Ligada':'Desligada'}"></span></td>
+          <td style="padding:6px 10px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.endereco)||'—'}</td>
+          <td style="padding:6px 10px">${escapeHtml(p.tipo_evento)||'—'}</td>
+        </tr>`).join('')+`</tbody></table></div>` : '<p style="color:var(--text2)">Nenhuma posição registrada ainda.</p>';
+  }
+  document.getElementById('modalVeic').classList.add('open');
+}
+function editarCliente(id) {
+  const c = _clienteMap[id] || {};
+  _editId = id;
+  document.getElementById('modalTitle').textContent = 'Editar Cliente';
+  document.getElementById('fNome').value = c.nome || '';
+  document.getElementById('fLogin').value = c.login || '';
+  document.getElementById('senhaNovHint').style.display = 'none';
+  document.getElementById('senhaEditHint').style.display = '';
+  document.getElementById('fKey').value = '';
+  document.getElementById('keyResult').style.display='none';
+  document.getElementById('fPerfil').value = c.prompt_perfil || '';
+  document.getElementById('fPlanoLLM').value = c.plano_llm || 2;
+  document.getElementById('btnSalvar').disabled = false;
+  document.getElementById('modalBg').classList.add('open');
+}
+function fecharModal() {
+  document.getElementById('modalBg').classList.remove('open');
+  _editId = null;
+}
+
+async function validarKeyModal() {
+  const key = document.getElementById('fKey').value.trim();
+  const el  = document.getElementById('keyResult');
+  if (!key) { el.className='key-result error'; el.style.display='block'; el.textContent='Cole uma KEY antes de validar.'; return; }
+  el.style.display='block'; el.className='key-result'; el.textContent='Validando...';
+  const r = await validarKey(key);
+  if (r.ok) {
+    el.className='key-result ok';
+    el.textContent=`${r.total} veículos encontrados: ${r.placas.slice(0,5).join(', ')}${r.total>5?'...':''}`;
+    document.getElementById('btnSalvar').disabled = false;
+  } else {
+    el.className='key-result error'; el.textContent=r.msg;
+    if (!_editId) document.getElementById('btnSalvar').disabled = true;
+  }
+}
+
+async function salvarCliente() {
+  const body = {
+    nome:          document.getElementById('fNome').value.trim(),
+    login:         document.getElementById('fLogin').value.trim(),
+    weso_key:      document.getElementById('fKey').value.trim() || null,
+    razao_social:  document.getElementById('fRazao').value.trim() || null,
+    cnpj:          document.getElementById('fCnpj').value.trim() || null,
+    contato_nome:  document.getElementById('fContatoNome').value.trim() || null,
+    contato_email: document.getElementById('fContatoEmail').value.trim() || null,
+    contato_tel:   document.getElementById('fContatoTel').value.trim() || null,
+    observacoes:   document.getElementById('fObs').value.trim() || null,
+  };
+  if (!body.nome || !body.login) { toast('Preencha nome e login'); return; }
+
+  let res;
+  if (_editId) {
+    const upd = {
+      nome: body.nome, login: body.login, weso_key: body.weso_key,
+      prompt_perfil: document.getElementById('fPerfil').value.trim() || null,
+      plano_llm: parseInt(document.getElementById('fPlanoLLM').value) || 2,
+    };
+    res = await api('PUT', `/admin/clientes/${_editId}`, upd);
+  } else {
+    const batch = body.weso_key ? '?batch=true' : '';
+    res = await api('POST', `/admin/clientes${batch}`, body);
+  }
+  if (!res) { toast('Erro de conexão'); return; }
+  const d = await res.json();
+  if (!res.ok) { toast(`Erro: ${d.detail}`); return; }
+
+  if (_editId) {
+    toast('Cliente atualizado');
+    fecharModal(); carregar();
+  } else {
+    fecharModal(); carregar();
+    mostrarCredenciais(d);
+  }
+}
+
+function mostrarCredenciais(d) {
+  document.getElementById('credLogin').textContent = d.owner_login || d.login;
+  document.getElementById('credSenha').textContent = d.owner_senha_provisoria || '—';
+  document.getElementById('credBatch').style.display = d.batch_iniciado ? '' : 'none';
+  document.getElementById('modalCredBg').classList.add('open');
+}
+
+function fecharCredenciais() {
+  document.getElementById('modalCredBg').classList.remove('open');
+}
+
+function copiarCredenciais() {
+  const login = document.getElementById('credLogin').textContent;
+  const senha = document.getElementById('credSenha').textContent;
+  navigator.clipboard.writeText(`Login: ${login}\nSenha: ${senha}`).then(() => toast('Copiado!'));
+}
+
+// Export
+async function exportar(fmt) {
+  const busca = document.getElementById('busca').value;
+  const ativo = document.getElementById('filtroAtivo').value;
+  let path = `/admin/exportar/clientes?formato=${fmt}`;
+  if (busca) path += `&busca=${encodeURIComponent(busca)}`;
+  if (ativo) path += `&ativo=${ativo}`;
+  const res = await api('GET', path);
+  if (!res || !res.ok) { toast('Erro na exportação'); return; }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `clientes.${fmt}`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// Drawer tabs
+function mudarAba(aba) {
+  document.getElementById('painelVeic').style.display  = aba === 'veic'  ? '' : 'none';
+  document.getElementById('painelUsers').style.display = aba === 'users' ? '' : 'none';
+  document.getElementById('tabVeic').classList.toggle('active',  aba === 'veic');
+  document.getElementById('tabUsers').classList.toggle('active', aba === 'users');
+  const footer = document.getElementById('drawerFooter');
+  if (aba === 'veic') {
+    footer.innerHTML = '<button class="btn btn-success btn-sm" onclick="salvarApelidos()" style="flex:1"><i class="bi bi-save"></i> Salvar apelidos</button><button class="btn btn-secondary btn-sm" onclick="fecharDrawer()">Fechar</button>';
+  } else {
+    footer.innerHTML = '<button class="btn btn-success btn-sm" onclick="novoUser()" style="flex:1"><i class="bi bi-person-plus"></i> Novo usuário</button><button class="btn btn-secondary btn-sm" onclick="fecharDrawer()">Fechar</button>';
+    carregarUsers();
+  }
+}
+
+// ─── Gestão de usuários por empresa ───────────────────────────────────────────
+let _userClienteId = null, _userEditId = null, _userMap = {};
+
+async function carregarUsers() {
+  const res = await api('GET', `/admin/clientes/${_veicClienteId}/usuarios`);
+  if (!res || !res.ok) return;
+  const lista = await res.json();
+  _userClienteId = _veicClienteId;
+  _userMap = {};
+  lista.forEach(u => { _userMap[u.id] = u; });
+  const limite = 10;
+  document.getElementById('userLimite').textContent = `${lista.length}/${limite} usuários`;
+  const ul = document.getElementById('userLista');
+  if (!lista.length) { ul.innerHTML='<p style="color:var(--text2);text-align:center;padding:16px">Nenhum usuário</p>'; return; }
+  ul.innerHTML = lista.map(u => {
+    const ownerBadge = u.is_owner ? '<span class="badge-owner">owner</span>' : '';
+    const inativoBadge = !u.ativo ? ' <span style="color:var(--red);font-size:.72rem">inativo</span>' : '';
+    const ultimoLogin = u.ultimo_login
+      ? new Date(u.ultimo_login).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' })
+      : 'Nunca acessou';
+    return '<div class="user-row">'
+      + '<div class="user-info">'
+      + '<div class="user-nome">' + u.nome + ' ' + ownerBadge + '</div>'
+      + '<div class="user-login">' + u.login + inativoBadge + '</div>'
+      + '<div class="user-login" style="margin-top:1px">Último login: ' + ultimoLogin + '</div>'
+      + '</div>'
+      + '<button class="btn btn-warning btn-sm" style="padding:5px 8px" onclick="editarUser(' + u.id + ')" title="Editar"><i class="bi bi-pencil"></i></button>'
+      + '<button class="btn btn-' + (u.ativo ? 'danger' : 'success') + ' btn-sm" style="padding:5px 8px" onclick="toggleUser(' + u.id + ',' + u.ativo + ',' + u.is_owner + ')" title="' + (u.ativo ? 'Desativar' : 'Ativar') + '"><i class="bi bi-' + (u.ativo ? 'pause-circle' : 'play-circle') + '"></i></button>'
+      + '</div>';
+  }).join('');
+}
+
+function novoUser() {
+  _userEditId = null;
+  document.getElementById('userFormTitulo').textContent = 'Novo usuário';
+  document.getElementById('userNome').value = '';
+  document.getElementById('userLogin').value = '';
+  document.getElementById('userSenha').value = '';
+  document.getElementById('userCpf').value = '';
+  document.getElementById('userTel').value = '';
+  document.getElementById('userSenha').placeholder = 'Senha';
+  document.getElementById('userForm').style.display = '';
+}
+
+function editarUser(id) {
+  const u = _userMap[id];
+  if (!u) return;
+  _userEditId = u.id;
+  document.getElementById('userFormTitulo').textContent = 'Editar: ' + u.nome;
+  document.getElementById('userNome').value = u.nome;
+  document.getElementById('userLogin').value = u.login;
+  document.getElementById('userSenha').value = '';
+  document.getElementById('userSenha').placeholder = 'Nova senha (deixe vazio para manter)';
+  document.getElementById('userCpf').value = u.cpf || '';
+  document.getElementById('userTel').value = u.telefone || '';
+  document.getElementById('userForm').style.display = '';
+}
+
+function cancelarUserForm() {
+  document.getElementById('userForm').style.display = 'none';
+  _userEditId = null;
+}
+
+async function salvarUser() {
+  const nome = document.getElementById('userNome').value.trim();
+  const login = document.getElementById('userLogin').value.trim();
+  const senha = document.getElementById('userSenha').value;
+  const cpf   = document.getElementById('userCpf').value.trim() || null;
+  const tel   = document.getElementById('userTel').value.trim() || null;
+  if (!nome || !login) { toast('Nome e login são obrigatórios'); return; }
+  if (!_userEditId && !senha) { toast('Informe a senha para novo usuário'); return; }
+  const body = { nome, login, cpf, telefone: tel };
+  if (senha) body.senha = senha;
+  let res;
+  if (_userEditId) {
+    res = await api('PUT', `/admin/clientes/${_veicClienteId}/usuarios/${_userEditId}`, body);
+  } else {
+    res = await api('POST', `/admin/clientes/${_veicClienteId}/usuarios`, body);
+  }
+  if (!res) return;
+  const d = await res.json();
+  if (!res.ok) { toast(d.detail || 'Erro ao salvar'); return; }
+  toast(_userEditId ? 'Usuário atualizado' : 'Usuário criado');
+  cancelarUserForm();
+  carregarUsers();
+}
+
+async function toggleUser(id, ativo, isOwner) {
+  if (isOwner && ativo) {
+    if (!confirm('Desativar o owner desta empresa?')) return;
+  }
+  const res = await api('PUT', `/admin/clientes/${_veicClienteId}/usuarios/${id}`, { ativo: !ativo });
+  if (res && res.ok) { toast(ativo ? 'Usuário desativado' : 'Usuário ativado'); carregarUsers(); }
+  else { const d = await res?.json(); toast(d?.detail || 'Erro'); }
+}
+
+// Veículos drawer
+async function abrirVeiculos(clienteId) {
+  _veicClienteId = clienteId;
+  const nome = (_clienteMap[clienteId] || {}).nome || '';
+  document.getElementById('drawerTitulo').textContent = nome;
+  document.getElementById('buscaVeic').value = '';
+  document.getElementById('filtroVeicAtivo').value = '';
+  document.getElementById('drawerBg').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+  mudarAba('veic');
+  await carregarVeiculos();
+}
+function fecharDrawer() {
+  document.getElementById('drawerBg').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+  _veicDados = []; _veicClienteId = null;
+}
+
+async function carregarVeiculos() {
+  const res = await api('GET', `/admin/clientes/${_veicClienteId}/veiculos`);
+  if (!res || !res.ok) return;
+  _veicDados = await res.json();
+  renderVeiculos(_veicDados);
+}
+
+function filtrarVeiculos() {
+  const busca = document.getElementById('buscaVeic').value.toLowerCase();
+  const ativo = document.getElementById('filtroVeicAtivo').value;
+  const filtrado = _veicDados.filter(v => {
+    const matchBusca = !busca || v.placa.toLowerCase().includes(busca) || (v.apelido||'').toLowerCase().includes(busca);
+    const matchAtivo = ativo==='' ? true : (ativo==='true' ? v.ativo : !v.ativo);
+    return matchBusca && matchAtivo;
+  });
+  renderVeiculos(filtrado);
+}
+
+function renderVeiculos(lista) {
+  const el = document.getElementById('drawerLista');
+  if (!lista.length) { el.innerHTML='<p style="color:var(--text2);text-align:center;padding:24px">Nenhum veículo encontrado</p>'; return; }
+  el.innerHTML = lista.map(v => `
+    <div class="veiculo-row">
+      <span class="veiculo-placa">${v.placa}</span>
+      <div class="veiculo-apelido">
+        <input id="ap-${v.id}" value="${v.apelido||''}" placeholder="Apelido (opcional)"
+          ${!v.ativo ? 'disabled style="opacity:.5"' : ''}>
+      </div>
+      <button class="btn btn-secondary btn-sm" style="padding:5px 8px" title="Ver posições"
+        onclick="verVeiculo(${v.id})"><i class="bi bi-search"></i></button>
+      <button class="btn btn-${v.ativo?'danger':'success'} btn-sm" style="padding:5px 8px" title="${v.ativo?'Desativar':'Ativar'}"
+        onclick="toggleVeiculo(${v.id},${v.ativo})"><i class="bi bi-${v.ativo?'pause-circle':'play-circle'}"></i></button>
+    </div>`).join('');
+}
+
+async function salvarApelidos() {
+  const inputs = document.querySelectorAll('[id^="ap-"]');
+  let salvos = 0;
+  for (const inp of inputs) {
+    const id = parseInt(inp.id.replace('ap-', ''));
+    const original = (_veicDados.find(v=>v.id===id)||{}).apelido || '';
+    if (inp.value !== original) {
+      await api('PUT', `/admin/veiculos/${id}`, { apelido: inp.value });
+      salvos++;
+    }
+  }
+  toast(salvos ? `${salvos} apelido${salvos>1?'s':''} salvo${salvos>1?'s':''}` : 'Nenhuma alteração');
+  await carregarVeiculos();
+}
+
+async function toggleVeiculo(id, ativo) {
+  await api('PUT', `/admin/veiculos/${id}`, { ativo: !ativo });
+  await carregarVeiculos();
+}
+
+// Badges
+async function carregarBadges() {
+  const res = await api('GET', '/admin/badges');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  const bErr = document.getElementById('badgeErros');
+  if (bErr) { if (d.erros_weso > 0) { bErr.textContent = d.erros_weso; bErr.style.display = 'inline'; } else bErr.style.display = 'none'; }
+}
+
+carregar();
+carregarBadges();
+</script>
+</body>
+</html>

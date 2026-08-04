@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>Logs — Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    body { background:var(--bg2); font-family:'Inter',system-ui,sans-serif; }
+    .mobile-topbar { display:none; background:linear-gradient(135deg,var(--yellow) 0%,var(--green) 40%,var(--blue) 100%); padding:0 12px; height:var(--header-h); align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.15); position:sticky; top:0; z-index:50; }
+    .mobile-topbar img { height:30px; filter:brightness(0) invert(1); }
+    .filtros { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; align-items:center; }
+    .filtros select, .filtros input { padding:9px 12px; border-radius:8px; border:1.5px solid var(--border); background:var(--bg); color:var(--text); font-size:.85rem; min-height:44px; }
+    .erro-msg { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.82rem; color:var(--red); }
+    .chip-tipo { display:inline-block; padding:2px 8px; border-radius:10px; font-size:.72rem; font-weight:700; background:var(--bg3); color:var(--text2); }
+  </style>
+</head>
+<body>
+<div class="mobile-topbar" id="mobileTopbar">
+  <button class="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></button>
+  <img src="/static/img/movisat_logo.png" alt="Movisat">
+</div>
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><img src="/static/img/movisat_logo.png" alt="Movisat"></div>
+        <nav class="sidebar-nav">
+      <a href="/admin/"><i class="bi bi-house"></i> <span class="nav-lbl">Dashboard</span></a>
+      <a href="/admin/clientes"><i class="bi bi-building"></i> <span class="nav-lbl">Clientes</span></a>
+      <a href="/admin/consumo"><i class="bi bi-bar-chart-line"></i> <span class="nav-lbl">Consumo</span></a>
+      <a href="/admin/usuarios"><i class="bi bi-person"></i> <span class="nav-lbl">Usu&#225;rios</span></a>
+      <a href="/admin/logs" class="active"><i class="bi bi-bug"></i> <span class="nav-lbl">Logs</span> <span class="sidebar-badge" id="badgeErros" style="display:none">0</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="btn btn-secondary" onclick="logout()" style="width:100%"><i class="bi bi-box-arrow-right"></i> Sair</button>
+    </div>
+  </aside>
+  <main class="main-content">
+    <div class="page">
+      <h1 class="page-title">Logs de erros WESO</h1>
+      <div class="filtros">
+        <select id="filtroCliente" onchange="carregar()"><option value="">Todos os clientes</option></select>
+        <select id="filtroResolvido" onchange="carregar()">
+          <option value="false">Pendentes</option>
+          <option value="true">Resolvidos</option>
+          <option value="">Todos</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="carregar()"><i class="bi bi-arrow-clockwise"></i> Atualizar</button>
+        <div style="margin-left:auto;display:flex;gap:6px;align-items:center">
+          <input type="date" id="limparAntesDe" title="Remove logs resolvidos criados antes desta data (vazio = todos os resolvidos)">
+          <button class="btn btn-secondary btn-sm" onclick="limparLogs()" title="Remove logs ja resolvidos (pendentes nunca sao apagados por aqui)"><i class="bi bi-trash3"></i> Limpar resolvidos</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportar('xlsx')"><i class="bi bi-file-earmark-spreadsheet"></i> XLSX</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportar('pdf')"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Data/Hora</th><th>Cliente</th><th>Tipo</th><th>Erro</th><th>Status</th><th>Detalhes</th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="6" style="text-align:center;color:var(--text2);padding:32px">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js?v=4"></script>
+<script>
+if (!getToken() || getTipo() !== 'admin') window.location.href = '/';
+const mq = window.matchMedia('(max-width: 768px)');
+function checkMq() { document.getElementById('mobileTopbar').style.display = mq.matches ? 'flex' : 'none'; }
+mq.addEventListener('change', checkMq); checkMq();
+function toggleSidebar() { toggleSidebarGlobal(); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('open'); }
+document.documentElement.setAttribute('data-theme', 'light');
+// Achado na auditoria de 2026-07-15 -- mensagem_erro vem da própria WESO
+// (dado externo), sem escape ia direto pra innerHTML E pro atributo title.
+function escapeHtml(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+async function initFiltros() {
+  const res = await api('GET', '/admin/clientes');
+  if (!res || !res.ok) return;
+  const lista = await res.json();
+  const sel = document.getElementById('filtroCliente');
+  lista.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.nome; sel.appendChild(o); });
+}
+
+let _logsCache = [];
+async function carregar() {
+  const clienteId = document.getElementById('filtroCliente').value;
+  const resolvido = document.getElementById('filtroResolvido').value;
+  let url = '/admin/logs?';
+  if (clienteId) url += `client_id=${clienteId}&`;
+  if (resolvido !== '') url += `resolvido=${resolvido}&`;
+  const res = await api('GET', url);
+  if (!res || !res.ok) {
+    document.getElementById('tbody').innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--red);padding:32px"><i class="bi bi-exclamation-triangle"></i> Erro ao carregar logs. <a href="javascript:location.reload()">Recarregar</a></td></tr>';
+    return;
+  }
+  const lista = await res.json();
+  _logsCache = lista;
+  const badge = document.getElementById('badgeErros');
+  const pendentes = lista.filter(l=>!l.resolvido).length;
+  if (badge) { badge.textContent = pendentes; badge.style.display = pendentes > 0 ? 'inline' : 'none'; }
+  const tb = document.getElementById('tbody');
+  if (!lista.length) { tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text2);padding:32px">Nenhum log encontrado</td></tr>'; return; }
+  tb.innerHTML = lista.map(l=>`
+    <tr>
+      <td style="font-size:.78rem;color:var(--text2);white-space:nowrap">${l.criado_em ? new Date(l.criado_em).toLocaleString('pt-BR') : '—'}</td>
+      <td><strong>${escapeHtml(l.cliente_nome)||'—'}</strong></td>
+      <td><span class="chip-tipo">${escapeHtml(l.tipo)||'—'}</span></td>
+      <td class="erro-msg" title="${escapeHtml(l.mensagem_erro)}">${escapeHtml(l.mensagem_erro)||'—'}</td>
+      <td>${l.resolvido ? '<span class="badge badge-active">Resolvido</span>' : '<span class="badge badge-error">Pendente</span>'}</td>
+      <td><button class="btn btn-secondary btn-sm" onclick="verDetalhes(${l.id})"><i class="bi bi-search"></i> Ver detalhes</button></td>
+    </tr>`).join('');
+}
+
+async function limparLogs() {
+  const antesDe = document.getElementById('limparAntesDe').value;
+  const msg = antesDe
+    ? `Remover logs RESOLVIDOS criados antes de ${new Date(antesDe+'T00:00:00').toLocaleDateString('pt-BR')}? Pendentes nao sao afetados.`
+    : 'Remover TODOS os logs ja resolvidos? Pendentes nao sao afetados.';
+  if (!confirm(msg)) return;
+  let path = '/admin/logs?apenas_resolvidos=true';
+  if (antesDe) path += `&antes_de=${antesDe}`;
+  const res = await api('DELETE', path);
+  if (!res || !res.ok) { toast('Erro ao limpar logs'); return; }
+  const data = await res.json();
+  toast(`${data.removidos} log(s) removido(s)`);
+  carregar();
+}
+
+async function exportar(fmt) {
+  const cId = document.getElementById('filtroCliente').value;
+  const res = document.getElementById('filtroResolvido').value;
+  let path = `/admin/exportar/logs?formato=${fmt}`;
+  if (cId) path += `&client_id=${cId}`;
+  if (res !== '') path += `&resolvido=${res}`;
+  const r = await api('GET', path);
+  if (!r || !r.ok) { toast('Erro na exportação'); return; }
+  const blob = await r.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `logs.${fmt}`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function verDetalhes(id) {
+  const l = _logsCache.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('detDataHora').textContent = l.criado_em ? new Date(l.criado_em).toLocaleString('pt-BR') : '—';
+  document.getElementById('detCliente').textContent = l.cliente_nome || '—';
+  document.getElementById('detTipo').textContent = l.tipo || '—';
+  document.getElementById('detEndpoint').textContent = l.endpoint || '—';
+  document.getElementById('detMensagem').textContent = l.mensagem_erro || '—';
+  document.getElementById('detStatus').textContent = l.resolvido ? 'Resolvido' : 'Pendente';
+  document.getElementById('modalDetBg').classList.add('open');
+}
+function fecharDetalhes() { document.getElementById('modalDetBg').classList.remove('open'); }
+
+initFiltros().then(carregar);
+carregarBadges();
+
+async function carregarBadges() {
+  const res = await api('GET', '/admin/badges');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  const bErr = document.getElementById('badgeErros');
+  if (bErr) { if (d.erros_weso > 0) { bErr.textContent = d.erros_weso; bErr.style.display = 'inline'; } else bErr.style.display = 'none'; }
+}
+</script>
+
+<!-- Modal detalhes log -->
+<div class="modal-bg" id="modalDetBg" onclick="if(event.target===this)fecharDetalhes()">
+  <div class="modal" style="max-width:560px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="margin:0">Detalhes do Log</h3>
+      <button class="btn btn-secondary btn-sm" onclick="fecharDetalhes()" title="Fechar"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:.88rem">
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 4px;color:var(--text2);width:110px;font-weight:600">Data/Hora</td><td style="padding:8px 4px" id="detDataHora">—</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 4px;color:var(--text2);font-weight:600">Cliente</td><td style="padding:8px 4px" id="detCliente">—</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 4px;color:var(--text2);font-weight:600">Tipo</td><td style="padding:8px 4px" id="detTipo">—</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 4px;color:var(--text2);font-weight:600">Endpoint</td><td style="padding:8px 4px;word-break:break-all" id="detEndpoint">—</td></tr>
+      <tr style="border-bottom:1px solid var(--border)"><td style="padding:8px 4px;color:var(--text2);font-weight:600">Status</td><td style="padding:8px 4px" id="detStatus">—</td></tr>
+      <tr><td style="padding:8px 4px;color:var(--text2);font-weight:600;vertical-align:top">Mensagem</td><td style="padding:8px 4px;word-break:break-word;white-space:pre-wrap;max-height:200px;overflow-y:auto;display:block" id="detMensagem">—</td></tr>
+    </table>
+    <div class="modal-footer" style="margin-top:16px">
+      <button class="btn btn-secondary" onclick="fecharDetalhes()">Fechar</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

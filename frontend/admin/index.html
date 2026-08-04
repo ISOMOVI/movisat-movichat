@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MoviChat Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    body { background:var(--bg2); font-family:'Inter',system-ui,sans-serif; }
+    .mobile-topbar { display:none; background:linear-gradient(135deg,var(--yellow) 0%,var(--green) 40%,var(--blue) 100%); padding:0 12px; height:var(--header-h); align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.15); position:sticky; top:0; z-index:50; }
+    .mobile-topbar img { height:30px; filter:brightness(0) invert(1); }
+    .sidebar-bottom { margin-top:auto; padding:16px 20px; }
+    .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:16px; margin-bottom:24px; }
+    .stat-card { background:var(--card); border-radius:14px; padding:20px 18px; border:1px solid var(--border); display:flex; flex-direction:column; gap:6px; }
+    .stat-val  { font-size:2rem; font-weight:800; color:var(--blue); }
+    .stat-lbl  { font-size:.8rem; color:var(--text2); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+    .stat-icon { font-size:1.5rem; margin-bottom:2px; }
+    .section-header { display:flex; align-items:center; justify-content:space-between; margin:28px 0 12px; flex-wrap:wrap; gap:8px; }
+    .section-title  { font-size:1rem; font-weight:700; color:var(--text); }
+    .subs-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:16px; margin-bottom:8px; }
+    .sub-card  { background:var(--card); border-radius:14px; padding:18px; border:1px solid var(--border); }
+    .sub-metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:10px 0 6px; }
+    .sub-stat-val { font-weight:700; font-size:.92rem; display:block; }
+    .sub-stat-lbl { font-size:.72rem; color:var(--text2); }
+  </style>
+</head>
+<body>
+<div class="mobile-topbar" id="mobileTopbar">
+  <button class="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></button>
+  <img src="/static/img/movisat_logo.png" alt="Movisat">
+</div>
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><img src="/static/img/movisat_logo.png" alt="Movisat"></div>
+    <nav class="sidebar-nav">
+      <a href="/admin/" class="active"><i class="bi bi-house"></i> <span class="nav-lbl">Dashboard</span></a>
+      <a href="/admin/clientes"><i class="bi bi-building"></i> <span class="nav-lbl">Clientes</span></a>
+      <a href="/admin/consumo"><i class="bi bi-bar-chart-line"></i> <span class="nav-lbl">Consumo</span></a>
+      <a href="/admin/usuarios"><i class="bi bi-person"></i> <span class="nav-lbl">Usu&#225;rios</span></a>
+      <a href="/admin/logs"><i class="bi bi-bug"></i> <span class="nav-lbl">Logs</span> <span class="sidebar-badge" id="badgeErros" style="display:none">0</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="btn btn-secondary" onclick="logout()" style="width:100%"><i class="bi bi-box-arrow-right"></i> Sair</button>
+    </div>
+  </aside>
+  <main class="main-content">
+    <div class="page">
+      <h1 class="page-title">Dashboard</h1>
+
+      <!-- Stats globais -->
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-building"></i></div><div class="stat-val" id="sEmpresas">...</div><div class="stat-lbl">Empresas ativas</div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-truck"></i></div><div class="stat-val" id="sVeiculos">...</div><div class="stat-lbl">Total veículos</div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-geo-alt"></i></div><div class="stat-val" id="sPosicoes">...</div><div class="stat-lbl">Posições armazenadas</div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-person"></i></div><div class="stat-val" id="sUsuarios">...</div><div class="stat-lbl">Usuários ativos</div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-exclamation-octagon"></i></div><div class="stat-val" id="sErros" style="color:var(--red)">...</div><div class="stat-lbl">Erros WESO</div></div>
+      </div>
+
+      <!-- Status dos Subs -->
+      <div class="section-header">
+        <span class="section-title">Status dos Subs</span>
+        <button class="btn btn-secondary btn-sm" onclick="carregarSubs()">&#8635; Atualizar</button>
+      </div>
+      <div id="subsGrid" class="subs-grid">
+        <div style="color:var(--text2);font-size:.85rem;padding:4px">Carregando...</div>
+      </div>
+
+      <!-- Monitor Scheduler -->
+      <div class="section-header">
+        <span class="section-title">Monitor do Scheduler</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-secondary btn-sm" onclick="triggerBatch()"><i class="bi bi-calendar3"></i> Batch ontem (todos)</button>
+          <button class="btn btn-secondary btn-sm" onclick="triggerVigilante()"><i class="bi bi-search"></i> Vigilante 3d (todos)</button>
+          <button class="btn btn-secondary btn-sm" onclick="carregarScheduler()">&#8635;</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;margin-bottom:28px">
+        <div class="table-wrap">
+          <table class="table" style="font-size:.84rem">
+            <thead><tr><th>Job</th><th>Pr&#243;ximo run (BRT)</th><th>Trigger</th></tr></thead>
+            <tbody id="schedulerTbody">
+              <tr><td colspan="3" style="text-align:center;color:var(--text2);padding:20px">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Quick links -->
+      <div class="stats-grid">
+        <a href="/admin/clientes" style="text-decoration:none">
+          <div class="stat-card" style="cursor:pointer;border-color:var(--blue)">
+            <div class="stat-icon"><i class="bi bi-building"></i></div>
+            <div style="font-weight:700;color:var(--text)">Clientes</div>
+            <div style="font-size:.8rem;color:var(--text2)">Gerenciar empresas e ve&#237;culos</div>
+          </div>
+        </a>
+        <a href="/admin/consumo" style="text-decoration:none">
+          <div class="stat-card" style="cursor:pointer;border-color:var(--green)">
+            <div class="stat-icon"><i class="bi bi-bar-chart-line"></i></div>
+            <div style="font-weight:700;color:var(--text)">Consumo</div>
+            <div style="font-size:.8rem;color:var(--text2)">Tokens e mensagens por cliente</div>
+          </div>
+        </a>
+        <a href="/admin/logs" style="text-decoration:none">
+          <div class="stat-card" style="cursor:pointer;border-color:#e53935">
+            <div class="stat-icon"><i class="bi bi-bug"></i></div>
+            <div style="font-weight:700;color:var(--text)">Logs WESO</div>
+            <div style="font-size:.8rem;color:var(--text2)">Erros e alertas do sistema</div>
+          </div>
+        </a>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js?v=4"></script>
+<script>
+if (!getToken() || getTipo() !== 'admin') { window.location.href = '/'; throw new Error('auth'); }
+function escapeHtml(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+const mq = window.matchMedia('(max-width: 768px)');
+function checkMq() { document.getElementById('mobileTopbar').style.display = mq.matches ? 'flex' : 'none'; }
+mq.addEventListener('change', checkMq); checkMq();
+function toggleSidebar() { toggleSidebarGlobal(); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('open'); }
+document.documentElement.setAttribute('data-theme', 'light');
+
+// ── Stats globais ─────────────────────────────────────────────────────────────
+
+async function carregarStats() {
+  const res = await api('GET', '/admin/stats');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  document.getElementById('sEmpresas').textContent = d.empresas ?? '—';
+  document.getElementById('sVeiculos').textContent = d.veiculos ?? '—';
+  document.getElementById('sPosicoes').textContent = (d.posicoes ?? 0).toLocaleString('pt-BR');
+  document.getElementById('sUsuarios').textContent = d.usuarios ?? '—';
+  const sErros = document.getElementById('sErros');
+  if (sErros) sErros.textContent = d.erros_weso ?? 0;
+}
+
+async function carregarBadges() {
+  const res = await api('GET', '/admin/badges');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  const bErr = document.getElementById('badgeErros');
+  if (bErr) { d.erros_weso > 0 ? (bErr.textContent = d.erros_weso, bErr.style.display = 'inline') : (bErr.style.display = 'none'); }
+}
+
+// ── Status dos Subs ───────────────────────────────────────────────────────────
+
+const STATUS_CFG = {
+  LIVE:      { borda: '#22c55e', cor: '#22c55e', label: '● LIVE' },
+  DEGRADADO: { borda: '#f97316', cor: '#f97316', label: '● DEGRADADO' },
+  ATENCAO:   { borda: '#d97706', cor: '#d97706', label: '● ATENÇÃO' },
+  PENDENTE:  { borda: '#3b82f6', cor: '#3b82f6', label: '● PENDENTE' },
+  PROBLEMA:  { borda: '#ef4444', cor: '#ef4444', label: '● PROBLEMA' },
+  INATIVO:   { borda: 'var(--border)', cor: 'var(--text2)', label: '○ INATIVO' },
+};
+
+function fmtBrt(iso) {
+  if (!iso) return '—';
+  const [dt, tm] = iso.split('T');
+  const [, m, d] = dt.split('-');
+  return d + '/' + m + ' ' + (tm || '').slice(0, 5);
+}
+
+async function carregarSubs(avisar = false) {
+  const el = document.getElementById('subsGrid');
+  el.innerHTML = '<div style="color:var(--text2);font-size:.85rem;padding:4px">Carregando...</div>';
+  const res = await api('GET', '/admin/subs/status');
+  if (!res || !res.ok) { el.innerHTML = '<div style="color:var(--red);padding:4px">Erro ao carregar status dos Subs.</div>'; return; }
+  const lista = await res.json();
+  if (!lista.length) { el.innerHTML = '<div style="color:var(--text2);padding:4px">Nenhum Sub cadastrado.</div>'; return; }
+  el.innerHTML = lista.map(renderSubCard).join('');
+  if (avisar) avisarSubsProblematicos(lista);
+}
+
+// Toast-resumo ao logar/abrir o admin (2026-07-03) — não fica exigindo checagem
+// manual: se algum Sub está DEGRADADO ou PROBLEMA, avisa direto na entrada.
+function avisarSubsProblematicos(lista) {
+  const ruins = lista.filter(s => s.status === 'DEGRADADO' || s.status === 'PROBLEMA');
+  if (!ruins.length) return;
+  const nomes = ruins.map(s => s.nome + ' (' + s.status + ')').join(', ');
+  toast(ruins.length + ' Sub(s) com atenção: ' + nomes, 8000);
+}
+
+function renderSubCard(s) {
+  const st = STATUS_CFG[s.status] || STATUS_CFG.PENDENTE;
+  const alertas = [
+    !s.key_ok   ? 'Sem KEY WESO' : null,
+    !s.owner_ok ? 'Sem owner' : null,
+    s.veiculos === 0 ? 'Sem veículos' : null,
+  ].filter(Boolean);
+  const alertasHtml = alertas.length
+    ? '<div style="color:var(--red);font-size:.74rem;margin-top:5px">' + alertas.join(' · ') + '</div>' : '';
+  const btns = s.ativo
+    ? '<div style="display:flex;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">'
+      + '<button class="btn btn-secondary btn-sm" style="flex:1;font-size:.78rem" onclick="batchSub(' + s.id + ',this)"><i class="bi bi-calendar3"></i> Batch hoje</button>'
+      + '<a href="/admin/clientes" class="btn btn-secondary btn-sm" style="flex:1;font-size:.78rem;text-align:center;text-decoration:none">→ Clientes</a>'
+      + '</div>' : '';
+  return '<div class="sub-card" style="border-left:4px solid ' + st.borda + '">'
+    + '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px">'
+    + '<strong style="font-size:.95rem">' + escapeHtml(s.nome) + '</strong>'
+    + '<span style="color:' + st.cor + ';font-weight:700;font-size:.78rem;white-space:nowrap;margin-left:8px">' + st.label + '</span>'
+    + '</div>'
+    + '<div class="sub-metrics">'
+    + '<div><span class="sub-stat-val">' + s.veiculos + '</span><span class="sub-stat-lbl">veículos</span></div>'
+    + '<div><span class="sub-stat-val">' + s.posicoes_recentes.toLocaleString('pt-BR') + '</span><span class="sub-stat-lbl">pos 24h</span></div>'
+    + '<div><span class="sub-stat-val" style="color:' + (s.erros_recentes > 0 ? 'var(--red)' : 'var(--green)') + '">' + s.erros_recentes + '</span><span class="sub-stat-lbl">erros 24h</span></div>'
+    + '</div>'
+    + '<div style="font-size:.75rem;color:var(--text2)">&#218;lt. sync: ' + fmtBrt(s.ultimo_sync) + '</div>'
+    + alertasHtml
+    + btns
+    + '</div>';
+}
+
+// Aviso de limite diário de tokens (2026-07-15) — não bloqueia o chat, só
+// avisa o admin. Limite é global (todos os clientes somados), 1.100.000
+// tokens/dia = 33.000.000/mês.
+async function checarLimiteConsumo() {
+  const res = await api('GET', '/admin/consumo/limite');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  if (d.hoje && d.hoje.atingiu_limite) {
+    toast(
+      'Limite diário de tokens atingido (' + d.hoje.tokens.toLocaleString('pt-BR') + ' de '
+      + d.hoje.limite.toLocaleString('pt-BR') + '). Consumo do mês: ' + d.mes.pct
+      + '% do limite mensal (' + d.mes.limite.toLocaleString('pt-BR') + ' tokens).',
+      10000,
+    );
+  }
+}
+
+async function batchSub(id, btn) {
+  const orig = btn.textContent; btn.textContent = '...'; btn.disabled = true;
+  const res = await api('POST', '/admin/batch/historico?client_id=' + id + '&force=false');
+  btn.textContent = orig; btn.disabled = false;
+  toast(res && res.ok ? 'Batch iniciado em background' : 'Erro ao iniciar batch');
+}
+
+// ── Scheduler ─────────────────────────────────────────────────────────────────
+
+async function carregarScheduler() {
+  const el = document.getElementById('schedulerTbody');
+  el.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--text2);padding:20px">Carregando...</td></tr>';
+  const res = await api('GET', '/admin/scheduler/status');
+  if (!res || !res.ok) { el.innerHTML = '<tr><td colspan="3" style="color:var(--red);text-align:center;padding:16px">Erro ao carregar scheduler.</td></tr>'; return; }
+  const d = await res.json();
+  if (!d.running) { el.innerHTML = '<tr><td colspan="3" style="color:var(--red);text-align:center;padding:16px">Scheduler não está rodando.</td></tr>'; return; }
+  if (!d.jobs || !d.jobs.length) { el.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--text2);padding:16px">Nenhum job.</td></tr>'; return; }
+  el.innerHTML = d.jobs.map(j => {
+    const prox = j.next_run
+      ? new Date(j.next_run).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })
+      : '—';
+    return '<tr>'
+      + '<td><strong>' + escapeHtml(j.nome) + '</strong></td>'
+      + '<td style="font-size:.8rem;color:var(--text2)">' + prox + '</td>'
+      + '<td style="font-size:.78rem;color:var(--text2);font-family:monospace">' + escapeHtml(j.trigger) + '</td>'
+      + '</tr>';
+  }).join('');
+}
+
+async function triggerBatch() {
+  const res = await api('POST', '/admin/batch/historico?force=true');
+  toast(res && res.ok ? 'Batch ontem iniciado em background' : 'Erro ao iniciar batch');
+}
+
+async function triggerVigilante() {
+  const res = await api('POST', '/admin/batch/vigilante?dias_atras=3');
+  toast(res && res.ok ? 'Vigilante 3d iniciado em background' : 'Erro ao iniciar vigilante');
+}
+
+// Init
+carregarStats();
+carregarBadges();
+carregarSubs(true);
+carregarScheduler();
+checarLimiteConsumo();
+</script>
+</body>
+</html>

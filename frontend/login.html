@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#00AEEF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>MoviChat</title>
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    html, body {
+      height: 100%;
+      height: -webkit-fill-available;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+      background: var(--bg2);
+      padding: 16px;
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+    .login-wrap {
+      width: 100%;
+      max-width: 380px;
+    }
+    .login-logo {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .login-logo img {
+      height: 52px;
+      max-width: 200px;
+    }
+    .login-sub {
+      text-align: center;
+      color: var(--text2);
+      font-size: .8rem;
+      margin-top: 6px;
+      letter-spacing: .3px;
+    }
+    .card {
+      padding: 28px 24px;
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: var(--text);
+    }
+    .error-msg {
+      color: var(--red);
+      font-size: .82rem;
+      margin-top: 8px;
+      display: none;
+      padding: 8px 12px;
+      background: #fde8e8;
+      border-radius: 8px;
+    }
+    @media (max-height: 600px) {
+      .login-logo { margin-bottom: 12px; }
+      .login-logo img { height: 36px; }
+      .card { padding: 20px 16px; }
+      .card h2 { margin-bottom: 14px; }
+      .form-group { margin-bottom: 10px; }
+    }
+    @keyframes spin-btn { to { transform: rotate(360deg); } }
+    .btn-spinner {
+      width: 15px; height: 15px;
+      border: 2px solid rgba(255,255,255,.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin-btn .7s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 7px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-logo">
+      <img src="/static/img/movisat_logo.png" alt="Movisat">
+      <div class="login-sub">Rastreamento e Gestão de Frotas</div>
+    </div>
+
+    <div class="card">
+      <h2>Acesse sua conta</h2>
+      <form id="loginForm" onsubmit="submitLogin(event)">
+        <div class="form-group">
+          <label>Login</label>
+          <input class="form-control" id="login" type="text"
+            autocomplete="username" autocapitalize="none"
+            autocorrect="off" spellcheck="false" required>
+        </div>
+        <div class="form-group">
+          <label>Senha</label>
+          <input class="form-control" id="senha" type="password"
+            autocomplete="current-password" required>
+        </div>
+        <div class="error-msg" id="errorMsg"></div>
+        <button class="btn btn-primary" style="width:100%;margin-top:12px;justify-content:center"
+          type="submit" id="btnLogin">
+          Entrar
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js?v=5"></script>
+  <script>
+    document.documentElement.setAttribute('data-theme', 'light');
+    if (getToken() && getTipo()) {
+      window.location.href = getTipo() === 'admin' ? '/admin/' : '/painel';
+    }
+    async function submitLogin(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnLogin');
+      const err = document.getElementById('errorMsg');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="btn-spinner"></span>Entrando…';
+      err.style.display = 'none';
+      const msg = await doLogin(
+        document.getElementById('login').value,
+        document.getElementById('senha').value
+      );
+      if (msg) {
+        err.textContent = msg;
+        err.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Entrar';
+      }
+    }
+  </script>
+</body>
+</html>

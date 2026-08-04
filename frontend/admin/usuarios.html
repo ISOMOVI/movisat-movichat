@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>Usuários — Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    body { background:var(--bg2); font-family:'Inter',system-ui,sans-serif; }
+    .mobile-topbar { display:none; background:linear-gradient(135deg,var(--yellow) 0%,var(--green) 40%,var(--blue) 100%); padding:0 12px; height:var(--header-h); align-items:center; justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.15); position:sticky; top:0; z-index:50; }
+    .mobile-topbar img { height:30px; filter:brightness(0) invert(1); }
+  </style>
+</head>
+<body>
+<div class="mobile-topbar" id="mobileTopbar">
+  <button class="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></button>
+  <img src="/static/img/movisat_logo.png" alt="Movisat">
+</div>
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><img src="/static/img/movisat_logo.png" alt="Movisat"></div>
+        <nav class="sidebar-nav">
+      <a href="/admin/"><i class="bi bi-house"></i> <span class="nav-lbl">Dashboard</span></a>
+      <a href="/admin/clientes"><i class="bi bi-building"></i> <span class="nav-lbl">Clientes</span></a>
+      <a href="/admin/consumo"><i class="bi bi-bar-chart-line"></i> <span class="nav-lbl">Consumo</span></a>
+      <a href="/admin/usuarios" class="active"><i class="bi bi-person"></i> <span class="nav-lbl">Usu&#225;rios</span></a>
+      <a href="/admin/logs"><i class="bi bi-bug"></i> <span class="nav-lbl">Logs</span> <span class="sidebar-badge" id="badgeErros" style="display:none">0</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="btn btn-secondary" onclick="logout()" style="width:100%"><i class="bi bi-box-arrow-right"></i> Sair</button>
+    </div>
+  </aside>
+  <main class="main-content">
+    <div class="page">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px">
+        <h1 class="page-title" style="margin:0">Usuários do sistema</h1>
+        <button class="btn btn-primary" onclick="abrirModal()">+ Novo Usuário</button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nome</th><th>Login</th><th>Status</th><th>Criado em</th><th>Ações</th></tr></thead>
+            <tbody id="tbody"><tr><td colspan="5" style="text-align:center;color:var(--text2);padding:32px">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)fecharModal()">
+  <div class="modal">
+    <h3 id="modalTitle">Novo Usuário Admin</h3>
+    <div class="form-group"><label>Nome</label><input class="form-control" id="fNome" placeholder="Nome completo"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Login</label><input class="form-control" id="fLogin" autocomplete="off"></div>
+      <div class="form-group"><label>Senha</label><input class="form-control" id="fSenha" type="password" autocomplete="new-password"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="fecharModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvar()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js?v=4"></script>
+<script>
+if (!getToken() || getTipo() !== 'admin') window.location.href = '/';
+const mq = window.matchMedia('(max-width: 768px)');
+function checkMq() { document.getElementById('mobileTopbar').style.display = mq.matches ? 'flex' : 'none'; }
+mq.addEventListener('change', checkMq); checkMq();
+function toggleSidebar() { toggleSidebarGlobal(); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('open'); }
+document.documentElement.setAttribute('data-theme', 'light');
+function abrirModal()  { document.getElementById('modalBg').classList.add('open'); }
+function fecharModal() { document.getElementById('modalBg').classList.remove('open'); ['fNome','fLogin','fSenha'].forEach(id=>document.getElementById(id).value=''); }
+// Achado na auditoria de 2026-07-15
+function escapeHtml(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+async function carregar() {
+  const res = await api('GET', '/admin/usuarios');
+  if (!res || !res.ok) {
+    document.getElementById('tbody').innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--red);padding:32px"><i class="bi bi-exclamation-triangle"></i> Erro ao carregar. <a href="javascript:location.reload()">Recarregar</a></td></tr>';
+    return;
+  }
+  const lista = await res.json();
+  const tb = document.getElementById('tbody');
+  if (!lista.length) { tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--text2);padding:32px">Nenhum usuário</td></tr>'; return; }
+  tb.innerHTML = lista.map(u=>`
+    <tr>
+      <td><strong>${escapeHtml(u.nome)}</strong></td>
+      <td style="color:var(--text2)">${escapeHtml(u.login)}</td>
+      <td><span class="badge ${u.ativo?'badge-active':'badge-inactive'}">${u.ativo?'Ativo':'Inativo'}</span></td>
+      <td style="color:var(--text2);font-size:.8rem">${u.criado_em ? new Date(u.criado_em).toLocaleDateString('pt-BR') : '—'}</td>
+      <td><button class="btn btn-${u.ativo?'danger':'success'} btn-sm" onclick="toggleAtivo(${u.id},${u.ativo})">${u.ativo?'Desativar':'Ativar'}</button></td>
+    </tr>`).join('');
+}
+
+async function salvar() {
+  const body = { nome: document.getElementById('fNome').value.trim(), login: document.getElementById('fLogin').value.trim(), senha: document.getElementById('fSenha').value };
+  if (!body.nome || !body.login || !body.senha) { toast('Preencha todos os campos'); return; }
+  const res = await api('POST', '/admin/usuarios', body);
+  if (!res) { toast('Erro de conexão'); return; }
+  const d = await res.json();
+  if (!res.ok) { toast(`Erro: ${d.detail}`); return; }
+  toast(`Usuário ${d.nome} criado`); fecharModal(); carregar();
+}
+
+async function toggleAtivo(id, ativo) {
+  const res = await api('PUT', `/admin/usuarios/${id}`, { ativo: !ativo });
+  if (!res || !res.ok) { toast('Erro ao alterar'); return; }
+  toast(ativo ? 'Usuário desativado' : 'Usuário ativado'); carregar();
+}
+carregar();
+carregarBadges();
+
+
+
+
+async function carregarBadges() {
+  const res = await api('GET', '/admin/badges');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  const bErr = document.getElementById('badgeErros');
+  if (bErr) { if (d.erros_weso > 0) { bErr.textContent = d.erros_weso; bErr.style.display = 'inline'; } else bErr.style.display = 'none'; }
+}
+</script>
+</body>
+</html>

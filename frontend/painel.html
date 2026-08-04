@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>MovichatPainel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    body { background: var(--bg); font-family: 'Inter', system-ui, sans-serif; }
+
+    .mobile-topbar {
+      display: none; background: var(--sidebar-bg);
+      padding: 0 12px; height: var(--header-h,56px); align-items: center; justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25); position: sticky; top: 0; z-index: 50;
+    }
+    .mobile-topbar img { height: 28px; filter: brightness(0) invert(1); }
+    @media (max-width:768px) { .mobile-topbar { display: flex; } }
+
+    /* Status dot+text */
+    .status { display:inline-flex; align-items:center; gap:5px; font-size:.78rem; font-weight:600; }
+    .dot { width:7px; height:7px; border-radius:50%; flex-shrink:0; }
+    .dot-green  { background:var(--green); }
+    .dot-yellow { background:var(--yellow); }
+    .dot-gray   { background:#CBD5E1; }
+    .status.mov { color:var(--green); }
+    .status.par { color:var(--yellow); }
+    .status.des { color:var(--text2); }
+    .status.nd  { color:var(--text2); }
+
+    /* Severity pills */
+    .sp { display:inline-block; padding:2px 8px; border-radius:4px; font-size:.72rem; font-weight:600; }
+    .sev-critico { background:var(--red-dim); color:var(--red); }
+    .sev-aviso   { background:var(--yellow-dim); color:var(--yellow); }
+    .sev-info    { background:var(--blue-dim); color:var(--blue); }
+
+    /* KPI row */
+    .kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:24px; }
+    @media (max-width:900px) { .kpi-row { grid-template-columns:repeat(2,1fr); } }
+    .kpi-card {
+      background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+      padding:20px; box-shadow:var(--shadow); position:relative; overflow:hidden;
+    }
+    .kpi-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+    .kpi-card.c-blue::before  { background:var(--blue); }
+    .kpi-card.c-green::before { background:var(--green); }
+    .kpi-card.c-yellow::before{ background:var(--yellow); }
+    .kpi-card.c-red::before   { background:var(--red); }
+    .kpi-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px; }
+    .kpi-icon { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:1.05rem; }
+    .kpi-icon.c-blue   { background:var(--blue-dim);   color:var(--blue); }
+    .kpi-icon.c-green  { background:var(--green-dim);  color:var(--green); }
+    .kpi-icon.c-yellow { background:var(--yellow-dim); color:var(--yellow); }
+    .kpi-icon.c-red    { background:var(--red-dim);    color:var(--red); }
+    .kpi-val  { font-size:2rem; font-weight:800; letter-spacing:-1px; line-height:1; color:var(--text); }
+    .kpi-lbl  { font-size:.73rem; color:var(--text2); margin-top:4px; font-weight:500; text-transform:uppercase; letter-spacing:.05em; }
+    .kpi-skel { height:1.5rem; width:55%; border-radius:6px;
+      background:linear-gradient(90deg,var(--bg2) 0%,var(--bg3) 50%,var(--bg2) 100%);
+      background-size:200% 100%; animation:skel-shine 1.4s ease-in-out infinite; }
+    @keyframes skel-shine { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* Toolbar */
+    .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+    .search-wrap { position:relative; flex:1; min-width:180px; max-width:300px; }
+    .search-wrap .bi { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--text2); font-size:.88rem; pointer-events:none; }
+    .search-wrap input { width:100%; padding:9px 12px 9px 32px; border:1.5px solid var(--border); border-radius:6px; background:var(--card); color:var(--text); font-size:.84rem; font-family:inherit; }
+    .search-wrap input:focus { outline:none; border-color:var(--blue); }
+    .search-wrap input::placeholder { color:var(--text2); }
+    .toolbar input:not(.search-wrap input), .toolbar select {
+      padding:9px 12px; border:1.5px solid var(--border); border-radius:6px;
+      background:var(--card); color:var(--text); font-size:.84rem; font-family:inherit;
+    }
+    .toolbar input:not(.search-wrap input):focus, .toolbar select:focus { border-color:var(--blue); outline:none; }
+
+    /* Vehicle cards */
+    .veiculo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    @media (max-width:900px) { .veiculo-grid { grid-template-columns:repeat(2,1fr); } }
+    @media (max-width:540px) { .veiculo-grid { grid-template-columns:1fr; } }
+    .vc { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:14px 16px; display:flex; flex-direction:column; gap:8px; border-left:3px solid var(--border); }
+    .vc.mov { border-left-color:var(--green); }
+    .vc.par { border-left-color:var(--yellow); }
+    .vc.des { border-left-color:var(--bg3); }
+    .vc-top  { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+    .vc-placa { font-weight:700; font-size:.95rem; letter-spacing:.3px; }
+    .vc-info { font-size:.78rem; color:var(--text2); display:flex; flex-direction:column; gap:3px; }
+    .vc-info span { display:flex; align-items:center; gap:5px; }
+    .vc-actions { display:flex; gap:6px; margin-top:4px; }
+    .vc-btn { flex:1; padding:7px 4px; border-radius:6px; border:1.5px solid var(--border); background:var(--bg2); color:var(--text); font-size:.75rem; font-weight:500; cursor:pointer; text-align:center; display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+    .vc-btn:hover { border-color:var(--blue); }
+    .vc-btn.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
+
+    /* Histograma */
+    .hist-grid  { display:flex; gap:2px; margin:8px 0; }
+    .hist-bloco { flex:1; height:36px; border-radius:3px; cursor:default; position:relative; }
+    .hist-bloco[data-estado="movimento"]    { background:var(--green); }
+    .hist-bloco[data-estado="parado_motor"] { background:var(--yellow); }
+    .hist-bloco[data-estado="desligado"]    { background:var(--bg3); }
+    .hist-bloco[data-estado="sem_dados"]    { background:var(--border); }
+    .hist-bloco.has-event::after { content:''; position:absolute; top:3px; right:3px; width:5px; height:5px; border-radius:50%; background:rgba(0,0,0,.35); }
+    .hist-hora   { font-size:.58rem; color:var(--text2); text-align:center; margin-top:3px; font-weight:500; }
+    .hist-legenda { display:flex; gap:12px; flex-wrap:wrap; font-size:.76rem; margin-top:10px; color:var(--text2); }
+    .hist-legenda span { display:flex; align-items:center; gap:5px; }
+    .hist-legenda i { width:10px; height:10px; border-radius:2px; display:inline-block; }
+    .hist-resumo  { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:14px; }
+    @media (max-width:600px) { .hist-resumo { grid-template-columns:repeat(2,1fr); } }
+    .hist-item .val { font-weight:700; font-size:1.1rem; color:var(--text); }
+    .hist-item .lbl { font-size:.7rem; color:var(--text2); margin-top:2px; text-transform:uppercase; letter-spacing:.04em; }
+    .hist-item { background:var(--bg2); padding:10px 12px; border-radius:8px; border:1px solid var(--border); }
+    .pos-reg-body { max-height:55vh; overflow-y:auto; }
+
+    /* Ign. dot in position modal */
+    .ign-on  { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--green); }
+    .ign-off { display:inline-block; width:9px; height:9px; border-radius:50%; background:#CBD5E1; }
+
+    /* Relatórios */
+    .rel-layout { display:grid; grid-template-columns:220px 1fr; gap:16px; }
+    @media (max-width:768px) { .rel-layout { grid-template-columns:1fr; } }
+    .rel-menu { display:flex; flex-direction:column; gap:6px; }
+    .rel-item { padding:11px 14px; border-radius:8px; border:1.5px solid var(--border); background:var(--card); cursor:pointer; display:flex; align-items:center; gap:10px; transition:border-color .15s; }
+    .rel-item:hover { border-color:var(--blue); }
+    .rel-item.active { border-color:var(--blue); background:var(--blue-dim); }
+    .rel-panel { background:var(--card); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow); min-height:200px; border:1px solid var(--border); }
+    .periodo-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+    @media (max-width:600px) { .periodo-grid { grid-template-columns:repeat(2,1fr); } }
+    .periodo-btn { padding:8px 6px; border-radius:6px; border:1.5px solid var(--border); background:var(--card); font-size:.82rem; font-weight:500; cursor:pointer; text-align:center; color:var(--text); font-family:inherit; }
+    .periodo-btn.active { border-color:var(--blue); background:var(--blue); color:#fff; }
+    /* Resposta da IA renderizada a partir de markdown (ver mdParaHtml) */
+    .bubble-bot .chat-p { margin:0 0 8px; line-height:1.5; }
+    .bubble-bot .chat-p:last-child { margin-bottom:0; }
+    .bubble-bot .chat-h { font-weight:600; font-size:.9rem; margin:10px 0 6px; color:var(--text1); }
+    .bubble-bot .chat-h:first-child { margin-top:0; }
+    .bubble-bot .chat-lista { margin:0 0 8px; padding-left:20px; line-height:1.55; }
+    .bubble-bot .chat-lista li { margin-bottom:3px; }
+    .bubble-bot .chat-lista:last-child { margin-bottom:0; }
+    .bubble-bot code { background:var(--bg2); padding:1px 5px; border-radius:4px; font-size:.82em; }
+    .bubble-bot .table-wrap { margin:8px 0; overflow-x:auto; }
+    .bubble-bot .inline-table { margin-top:0; }
+    .inline-table { width:100%; border-collapse:collapse; font-size:.83rem; margin-top:8px; }
+    .inline-table th { background:var(--bg2); padding:8px 10px; text-align:left; font-weight:600; text-transform:uppercase; font-size:.68rem; color:var(--text2); letter-spacing:.05em; }
+    .inline-table td { padding:8px 10px; border-bottom:1px solid var(--border); }
+    .inline-table tr:last-child td { border-bottom:none; }
+    .export-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; padding-top:12px; border-top:1px solid var(--border); }
+
+    /* Chat embarcado */
+    #pg-movichat { display:none; flex-direction:column; height:calc(100vh - 112px); padding:0; overflow:hidden; }
+    #pg-movichat.active { display:flex; }
+    .chat-msgs { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+    .msg-row-chat { display:flex; gap:10px; align-items:flex-end; }
+    .msg-row-chat.user { flex-direction:row-reverse; }
+    .bubble-bot  { background:var(--card); border:1px solid var(--border); padding:10px 14px; border-radius:12px 12px 12px 3px; max-width:85%; font-size:.88rem; line-height:1.5; }
+    .bubble-user { background:var(--blue); color:#fff; padding:10px 14px; border-radius:12px 12px 3px 12px; max-width:80%; font-size:.88rem; }
+    .chat-avatar img { width:28px; height:28px; border-radius:50%; object-fit:contain; background:var(--bg2); }
+    .chat-foot { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--border); background:var(--card); }
+    .chat-foot input { flex:1; padding:10px 14px; border:1.5px solid var(--border); border-radius:24px; background:var(--bg); color:var(--text); font-size:.88rem; font-family:inherit; }
+    .chat-foot input:focus { border-color:var(--blue); outline:none; }
+    .chat-foot button { padding:9px 18px; border-radius:24px; background:var(--blue); color:#fff; border:none; font-size:.9rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px; }
+    .typing-dots { display:flex; gap:4px; padding:6px 2px; }
+    .typing-dots span { width:8px; height:8px; border-radius:50%; background:var(--text2); animation:tdot .9s ease-in-out infinite; }
+    .typing-dots span:nth-child(2) { animation-delay:.2s; }
+    .typing-dots span:nth-child(3) { animation-delay:.4s; }
+    @keyframes tdot { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+    .chat-chips { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px 0; }
+    .chat-chip { padding:5px 12px; border-radius:20px; border:1.5px solid var(--border); background:var(--card); font-size:.78rem; font-weight:500; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:5px; font-family:inherit; }
+    .chat-chip:hover { border-color:var(--blue); background:var(--blue-dim); color:var(--blue); }
+
+    /* Drawer histograma */
+    .drawer-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:400; }
+    .drawer-bg.open { display:block; }
+    .drawer {
+      position:fixed; top:0; right:0; bottom:0; width:min(480px,96vw);
+      background:var(--card); box-shadow:-4px 0 24px rgba(0,0,0,.15);
+      display:flex; flex-direction:column; z-index:401;
+      transform:translateX(100%); transition:transform .25s;
+    }
+    .drawer.open { transform:translateX(0); }
+    .drawer-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); flex-shrink:0; }
+    .drawer-header h3 { font-size:.95rem; font-weight:700; }
+    .drawer-body { flex:1; overflow-y:auto; padding:20px; }
+
+    /* View toggle (cards/lista) */
+    .view-toggle { display:flex; gap:4px; }
+    .view-toggle button { padding:7px 10px; border-radius:6px; border:1.5px solid var(--border); background:var(--bg2); color:var(--text2); cursor:pointer; font-size:.85rem; line-height:1; }
+    .view-toggle button.active { border-color:var(--blue); color:var(--blue); background:var(--blue-dim); }
+
+    /* Veículo list view */
+    .veic-lista { width:100%; border-collapse:collapse; font-size:.84rem; }
+    .veic-lista th { background:var(--bg2); padding:8px 12px; text-align:left; font-weight:600; text-transform:uppercase; font-size:.68rem; color:var(--text2); letter-spacing:.05em; }
+    .veic-lista td { padding:9px 12px; border-bottom:1px solid var(--border); vertical-align:middle; }
+    .veic-lista tr:last-child td { border-bottom:none; }
+    .veic-lista tr:hover td { background:var(--bg2); }
+  </style>
+</head>
+<body>
+
+<div class="mobile-topbar" id="mobileTopbar">
+  <button class="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></button>
+  <img src="/static/img/movisat_logo.png" alt="Movisat">
+  <div style="width:36px"></div>
+</div>
+
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <img src="/static/img/movisat_logo.png" alt="Movisat" id="sbLogo">
+      <button id="sbCollapseBtn" onclick="toggleSidebarDesktop()" title="Recolher menu"
+        style="background:none;border:none;color:var(--sidebar-tx);cursor:pointer;font-size:1rem;padding:4px 6px;border-radius:6px;flex-shrink:0;line-height:1"
+        onmouseover="this.style.color='#fff'" onmouseout="this.style.color='var(--sidebar-tx)'">
+        <i class="bi bi-layout-sidebar-inset"></i>
+      </button>
+    </div>
+    <nav class="sidebar-nav">
+      <span class="sb-section-lbl">Principal</span>
+      <a id="nav-dashboard"  onclick="irPara('dashboard')"><i class="bi bi-house"></i> <span class="nav-lbl">Dashboard</span></a>
+      <a id="nav-veiculos"   onclick="irPara('veiculos')"><i class="bi bi-truck"></i> <span class="nav-lbl">Veículos</span></a>
+      <a id="nav-motoristas" onclick="irPara('motoristas')"><i class="bi bi-person"></i> <span class="nav-lbl">Motoristas</span></a>
+      <a id="nav-eventos"    onclick="irPara('eventos')"><i class="bi bi-exclamation-triangle"></i> <span class="nav-lbl">Eventos</span> <span class="sidebar-badge" id="badgeEventos" style="display:none">0</span></a>
+      <a id="nav-cercas"     onclick="irPara('cercas')"><i class="bi bi-geo-alt"></i> <span class="nav-lbl">Cercas Virtuais</span></a>
+      <span class="sb-section-lbl">Análise</span>
+      <a id="nav-relatorios" onclick="irPara('relatorios')"><i class="bi bi-bar-chart-line"></i> <span class="nav-lbl">Relatórios</span></a>
+      <a id="nav-movichat"   onclick="irPara('movichat')"><i class="bi bi-robot"></i> <span class="nav-lbl">MoviChat IA</span></a>
+      <span class="sb-section-lbl">Conta</span>
+      <a id="nav-conta"      onclick="irPara('conta')"><i class="bi bi-gear"></i> <span class="nav-lbl">Minha Conta</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="sb-user" id="sbUser">
+        <div class="sb-avatar" id="sbAvatar">--</div>
+        <div class="sb-user-info">
+          <div class="sb-user-name" id="sbUserName">Usuário</div>
+          <div class="sb-user-role">Frota</div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="logout()"><i class="bi bi-box-arrow-right"></i> <span class="btn-txt">Sair da conta</span></button>
+    </div>
+  </aside>
+
+  <div class="main-content">
+  <div class="topbar" id="topbar">
+    <div class="topbar-breadcrumb">
+      <span>Frota</span>
+      <i class="bi bi-chevron-right" style="font-size:.7rem;color:#CBD5E1;margin:0 2px"></i>
+      <strong id="topbarTitle">Dashboard</strong>
+    </div>
+    <div class="topbar-right">
+      <span class="badge-live">Ao vivo</span>
+      <button class="btn btn-secondary btn-sm" id="topbarRefresh" onclick="refreshSecaoAtual()" title="Atualizar"><i class="bi bi-arrow-clockwise"></i></button>
+    </div>
+  </div>
+  <main style="flex:1;overflow-y:auto;background:var(--bg);min-height:0">
+
+    <!-- ── Dashboard ─────────────────────────────────────── -->
+    <div class="page" id="pg-dashboard" style="display:none">
+      <h1 class="page-title">Dashboard</h1>
+      <div class="kpi-row" id="dashKpis">
+        <div class="kpi-card"><div class="kpi-skel"></div><div class="kpi-lbl">Total frota</div></div>
+        <div class="kpi-card"><div class="kpi-skel"></div><div class="kpi-lbl">Em movimento</div></div>
+        <div class="kpi-card"><div class="kpi-skel"></div><div class="kpi-lbl">Parados +1h</div></div>
+        <!-- Card "Eventos críticos" ocultado em 2026-07-29 a pedido do usuário.
+             Este é o esqueleto estático, exibido antes do JS montar os KPIs —
+             se ficasse aqui, o card apareceria e sumiria a cada carregamento. -->
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Placa</th><th>Status</th><th>Vel.</th><th>Local</th><th>Motorista</th><th>Atualizado</th></tr></thead>
+            <tbody id="dashTbody"><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div style="margin-top:10px;font-size:.75rem;color:var(--text2);text-align:right;padding-bottom:8px" id="dashInfo"></div>
+    </div>
+
+    <!-- ── Veículos ───────────────────────────────────────── -->
+    <div class="page" id="pg-veiculos" style="display:none">
+      <h1 class="page-title">Veículos</h1>
+      <div class="toolbar">
+        <datalist id="veicDL"></datalist>
+        <div class="search-wrap">
+          <i class="bi bi-search"></i>
+          <input id="veicBusca" list="veicDL" placeholder="Buscar placa..." oninput="filtrarVeiculos()" autocomplete="off">
+        </div>
+        <select id="veicStatus" onchange="filtrarVeiculos()">
+          <option value="">Todos os status</option>
+          <option value="em movimento">Em movimento</option>
+          <option value="parado c/ motor ligado">Motor ligado</option>
+          <option value="desligado">Desligado</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="exportVeiculos('csv')"><i class="bi bi-filetype-csv"></i> CSV</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportVeiculos('xlsx')"><i class="bi bi-file-earmark-spreadsheet"></i> Excel</button>
+        <button class="btn btn-secondary btn-sm" onclick="carregarVeiculos()" title="Atualizar"><i class="bi bi-arrow-clockwise"></i></button>
+        <div class="view-toggle">
+          <button id="btnVCards" class="active" onclick="setVeicView('cards')" title="Cards"><i class="bi bi-grid"></i></button>
+          <button id="btnVList"  onclick="setVeicView('list')"  title="Lista"><i class="bi bi-list-ul"></i></button>
+        </div>
+      </div>
+      <div class="veiculo-grid" id="veicGrid">
+        <div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--text2)">Carregando...</div>
+      </div>
+    </div>
+
+    <!-- ── Posições / Histograma ─────────────────────────── -->
+    <div class="page" id="pg-posicoes" style="display:none">
+      <h1 class="page-title">Posições / Histograma</h1>
+      <div class="card">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px">
+          <div style="flex:1;min-width:160px">
+            <label style="font-size:.8rem;font-weight:600;color:var(--text2);display:block;margin-bottom:4px">Placa</label>
+            <select class="form-control" id="posPlaca" style="margin:0">
+              <option value="">Carregando placas...</option>
+            </select>
+          </div>
+          <div style="flex:1;min-width:130px">
+            <label style="font-size:.8rem;font-weight:600;color:var(--text2);display:block;margin-bottom:4px">Data</label>
+            <input class="form-control" type="date" id="posData" style="margin:0">
+          </div>
+          <button class="btn btn-primary" onclick="consultarHistograma()">Consultar</button>
+        </div>
+        <div id="posResultado" style="color:var(--text2);font-size:.88rem">Selecione uma placa e uma data.</div>
+        <div id="posExportRow" class="export-row" style="display:none">
+          <button class="btn btn-secondary btn-sm" onclick="exportHistCSV()"><i class="bi bi-filetype-csv"></i> CSV</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportHistXLSX()"><i class="bi bi-file-earmark-spreadsheet"></i> Excel</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportHistPDF()"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Motoristas ──────────────────────────────────────── -->
+    <div class="page" id="pg-motoristas" style="display:none">
+      <h1 class="page-title">Motoristas</h1>
+      <div class="toolbar">
+        <div class="search-wrap">
+          <i class="bi bi-search"></i>
+          <input id="motBusca" placeholder="Buscar nome..." oninput="filtrarMotoristas()">
+        </div>
+        <select id="motFiltro" onchange="filtrarMotoristas()">
+          <option value="">Todos</option>
+          <option value="em_uso">Em uso</option>
+          <option value="disponivel">Disponíveis</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="exportMotoristas()"><i class="bi bi-filetype-csv"></i> CSV</button>
+        <button class="btn btn-secondary btn-sm" onclick="carregarMotoristas()" title="Atualizar"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nome</th><th>ID externo</th><th>Último registro</th><th>Status</th></tr></thead>
+            <tbody id="motTbody"><tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Eventos ─────────────────────────────────────────── -->
+    <div class="page" id="pg-eventos" style="display:none">
+      <h1 class="page-title">Eventos de Frota</h1>
+      <div class="toolbar">
+        <select id="evtSev" onchange="carregarEventos()">
+          <option value="">Todas severidades</option>
+          <option value="critico">Crítico</option>
+          <option value="aviso">Aviso</option>
+          <option value="info">Info</option>
+        </select>
+        <select id="evtRes" onchange="carregarEventos()">
+          <option value="false">Pendentes</option>
+          <option value="">Todos</option>
+          <option value="true">Anteriores (resolvidos)</option>
+        </select>
+        <input type="date" id="evtDe" onchange="carregarEventos()" style="flex:none;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
+        <input type="date" id="evtAte" onchange="carregarEventos()" style="flex:none;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
+        <button class="btn btn-secondary btn-sm" onclick="exportEventos()"><i class="bi bi-filetype-csv"></i> CSV</button>
+        <button class="btn btn-secondary btn-sm" onclick="carregarEventos()" title="Atualizar"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+      <div id="evtResumo" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Placa</th><th>Tipo</th><th>Severidade</th><th>Data/Hora</th><th>Endereço</th><th>Motorista</th></tr></thead>
+            <tbody id="evtTbody"><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Cercas Virtuais ──────────────────────────────────── -->
+    <div class="page" id="pg-cercas" style="display:none">
+      <h1 class="page-title">Cercas Virtuais</h1>
+      <div class="toolbar">
+        <div style="flex:1;font-size:.84rem;color:var(--text2)">Alertas quando um veículo entra ou sai de uma área. Criação por endereço + raio — desenho por mapa chega em breve.</div>
+        <button class="btn btn-primary btn-sm" onclick="abrirNovaCerca()"><i class="bi bi-plus-lg"></i> Nova cerca</button>
+        <button class="btn btn-secondary btn-sm" onclick="carregarCercas()" title="Atualizar"><i class="bi bi-arrow-clockwise"></i></button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Nome</th><th>Raio</th><th>Placas vinculadas</th><th>Status</th><th>Criada em</th><th></th></tr></thead>
+            <tbody id="cercTbody"><tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Relatórios ─────────────────────────────────────── -->
+    <div class="page" id="pg-relatorios" style="display:none">
+      <h1 class="page-title">Relatórios</h1>
+      <div class="rel-layout">
+        <div class="rel-menu" id="relMenu"></div>
+        <div class="card rel-panel" id="relPanel">
+          <div style="color:var(--text2);font-size:.88rem">Selecione um relatório ao lado.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MoviChat IA ─────────────────────────────────────── -->
+    <div id="pg-movichat" style="display:none">
+      <div class="chat-chips" id="chatChips">
+        <button class="chat-chip" onclick="chatAcao('placas')"><i class="bi bi-truck"></i> Todas placas</button>
+        <button class="chat-chip" onclick="chatAcao('em-movimento')"><i class="bi bi-play-circle"></i> Em movimento</button>
+        <button class="chat-chip" onclick="chatAcao('parados')"><i class="bi bi-pause-circle"></i> Parados +1h</button>
+        <button class="chat-chip" onclick="chatAcao('excesso-velocidade')"><i class="bi bi-speedometer2"></i> Excesso vel.</button>
+        <button class="chat-chip" onclick="chatAcao('motoristas')"><i class="bi bi-person"></i> Motoristas</button>
+        <button class="chat-chip" onclick="chatAcao('eventos-criticos')"><i class="bi bi-exclamation-triangle"></i> Ocorrências</button>
+        <button class="chat-chip" onclick="limparChat()" style="color:var(--text2)"><i class="bi bi-trash"></i> Limpar</button>
+      </div>
+      <div class="chat-msgs" id="chatMsgs"></div>
+      <div class="chat-foot">
+        <input id="chatInput" type="text" placeholder="Digite sua pergunta sobre a frota..." maxlength="500"
+          autocomplete="off" autocapitalize="sentences"
+          onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();chatEnviar();}">
+        <button onclick="chatEnviar()"><i class="bi bi-send"></i></button>
+      </div>
+    </div>
+
+    <!-- ── Minha Conta ─────────────────────────────────────── -->
+    <div class="page" id="pg-conta" style="display:none">
+      <h1 class="page-title">Minha Conta</h1>
+
+      <!-- Profile card -->
+      <div style="display:flex;align-items:center;gap:16px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;max-width:480px;margin-bottom:24px;box-shadow:var(--shadow)">
+        <div style="width:52px;height:52px;border-radius:50%;background:var(--blue);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:1.2rem;flex-shrink:0" id="contaAvatar">—</div>
+        <div>
+          <div style="font-weight:700;font-size:1rem" id="contaNome">—</div>
+          <div style="font-size:.8rem;color:var(--text2);margin-top:2px">Login: <span id="contaLogin" style="font-family:monospace;background:var(--bg2);padding:1px 6px;border-radius:4px">—</span></div>
+        </div>
+      </div>
+
+      <div id="contaUsrArea" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <div>
+            <div style="font-size:.95rem;font-weight:700">Usuários da empresa</div>
+            <div style="font-size:.75rem;color:var(--text2);margin-top:2px" id="contaUsrInfo"></div>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="abrirNovoUsr()"><i class="bi bi-person-plus"></i> Novo usuário</button>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Nome</th><th>Login</th><th>Status</th><th>Ações</th></tr></thead>
+              <tbody id="contaUsrTbody"><tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notificações -->
+      <div style="margin-top:32px">
+        <div style="font-size:.95rem;font-weight:700;margin-bottom:2px">Notificações</div>
+        <div style="font-size:.75rem;color:var(--text2);margin-bottom:12px">Escolha por quais canais você quer receber cada tipo de alerta.</div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Evento</th><th style="text-align:center">Push</th><th style="text-align:center">E-mail</th><th style="text-align:center">WhatsApp <span style="font-weight:400;color:var(--text2)">(em breve)</span></th></tr></thead>
+              <tbody id="notifTbody"><tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Carregando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+  </div><!-- /main-content -->
+</div>
+
+<!-- ── Drawer: Histograma de veículo ────────────────────── -->
+<div class="drawer-bg" id="histDrawerBg" onclick="fecharHistDrawer()"></div>
+<div class="drawer" id="histDrawer">
+  <div class="drawer-header">
+    <div>
+      <h3 id="histDrawerTitulo" style="font-size:.95rem;font-weight:700;margin-bottom:2px">Histograma</h3>
+      <div style="font-size:.72rem;color:var(--text2)">Atividade do veículo por hora</div>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="fecharHistDrawer()">&#x2715;</button>
+  </div>
+  <!-- Date navigator -->
+  <div style="display:flex;align-items:center;gap:8px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--bg)">
+    <button class="btn btn-secondary btn-sm" onclick="navHistData(-1)" title="Dia anterior"><i class="bi bi-chevron-left"></i></button>
+    <input type="date" id="histDrawerData" style="flex:1;padding:7px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:.84rem;font-family:inherit;background:var(--card);color:var(--text)" onchange="recarregarHistDrawer()">
+    <button class="btn btn-secondary btn-sm" onclick="navHistData(1)" id="histNavNext" title="Próximo dia"><i class="bi bi-chevron-right"></i></button>
+  </div>
+  <div class="drawer-body" id="histDrawerBody"></div>
+</div>
+
+<!-- ── Modal: Registros de posição por dia ───────────────── -->
+<div class="modal-bg" id="posRegModal" style="display:none;align-items:flex-start;padding-top:48px">
+  <div class="modal" style="max-width:820px;width:calc(100% - 32px)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 id="posRegTitulo" style="margin:0;font-size:1rem">Registros</h3>
+      <button class="btn btn-secondary btn-sm" onclick="fecharPosModal()">&#x2715;</button>
+    </div>
+    <div class="pos-reg-body" id="posRegBody"></div>
+  </div>
+</div>
+
+<!-- ── Modal: Usuário ────────────────────────────────────── -->
+<div class="modal-bg" id="usrModal">
+  <div class="modal" style="max-width:440px;width:calc(100% - 32px)">
+    <h3 id="usrModalTitulo">Novo usuário</h3>
+    <div class="form-group"><label>Nome *</label><input class="form-control" id="usrNome"></div>
+    <div class="form-group" id="usrLoginGrp"><label>Login *</label><input class="form-control" id="usrLogin" autocapitalize="none" autocorrect="off"></div>
+    <div class="form-group">
+      <label id="usrSenhaLbl">Senha *</label>
+      <input class="form-control" type="password" id="usrSenha" placeholder="Mínimo 6 caracteres">
+    </div>
+    <div class="form-group"><label>E-mail</label><input class="form-control" id="usrEmail" type="email" placeholder="Opcional"></div>
+    <div class="form-group"><label>Telefone</label><input class="form-control" id="usrTel" type="tel" placeholder="Opcional"></div>
+    <div class="form-group" id="usrAtivoGrp" style="display:none">
+      <label>Status</label>
+      <select class="form-control" id="usrAtivo">
+        <option value="true">Ativo</option>
+        <option value="false">Inativo</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="usrExcluirBtn" onclick="excluirUsr()" style="display:none;color:var(--red);border-color:var(--red);margin-right:auto">Excluir</button>
+      <button class="btn btn-secondary" onclick="fecharUsrModal()">Cancelar</button>
+      <button class="btn btn-primary" id="usrSalvarBtn" onclick="salvarUsr()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Nova cerca virtual ─────────────────────────── -->
+<div class="modal-bg" id="cercaModal">
+  <div class="modal" style="max-width:460px;width:calc(100% - 32px)">
+    <h3>Nova cerca virtual</h3>
+    <div class="form-group"><label>Nome *</label><input class="form-control" id="cercNome" placeholder="Ex: Pátio matriz"></div>
+    <div class="form-group"><label>Endereço *</label><input class="form-control" id="cercEndereco" placeholder="Rua, número, bairro, cidade"></div>
+    <div class="form-group"><label>CEP (opcional, ajuda a achar o endereço certo)</label><input class="form-control" id="cercCep" placeholder="00000-000"></div>
+    <div class="form-group">
+      <label>Raio: <strong id="cercRaioVal">100</strong> m</label>
+      <input type="range" id="cercRaio" min="5" max="500" step="5" value="100" style="width:100%" oninput="document.getElementById('cercRaioVal').textContent=this.value">
+    </div>
+    <div class="form-group">
+      <button class="btn btn-secondary" disabled title="Desenhar cerca no mapa — disponível a partir de 20/07" style="width:100%;opacity:.55;cursor:not-allowed">
+        <i class="bi bi-map"></i> Ver/ajustar no mapa (em breve)
+      </button>
+    </div>
+    <div class="form-group">
+      <label>Veículos vinculados (opcional — dá pra vincular depois)</label>
+      <div id="cercPlacasList" style="max-height:160px;overflow-y:auto;border:1.5px solid var(--border);border-radius:8px;padding:8px;font-size:.84rem">
+        Carregando placas...
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="fecharCercaModal()">Cancelar</button>
+      <button class="btn btn-primary" id="cercSalvarBtn" onclick="salvarCerca()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/static/js/app.js?v=5"></script>
+<script>
+  if (!getToken() || getTipo() !== 'client') { window.location.href = '/'; throw new Error('auth'); }
+
+  // Sempre tema claro no painel cliente
+  document.documentElement.setAttribute('data-theme', 'light');
+
+  // Populate sidebar user avatar
+  (function() {
+    const nome = getNome() || 'U';
+    const initials = nome.split(' ').slice(0,2).map(w=>w[0]||'').join('').toUpperCase() || 'U';
+    const av = document.getElementById('sbAvatar');
+    const un = document.getElementById('sbUserName');
+    if (av) av.textContent = initials;
+    if (un) un.textContent = nome;
+  })();
+
+  function refreshSecaoAtual() {
+    if (_secAtual === 'dashboard')  { _dashLoad = false; carregarDashboard(); }
+    else if (_secAtual === 'veiculos')   { _veicLoad = false; carregarVeiculos(); }
+    else if (_secAtual === 'motoristas') { _motLoad = false;  carregarMotoristas(); }
+    else if (_secAtual === 'eventos')    carregarEventos();
+  }
+
+  const mq = window.matchMedia('(max-width: 768px)');
+  function checkMq() { document.getElementById('mobileTopbar').style.display = mq.matches ? 'flex' : 'none'; }
+  mq.addEventListener('change', checkMq); checkMq();
+  function toggleSidebar() { toggleSidebarGlobal(); }
+  function closeSidebar()  { closeSidebarGlobal(); }
+
+  // ── Sidebar collapse (desktop) ───────────────────────────────────
+  function toggleSidebarDesktop() {
+    const sb = document.getElementById('sidebar');
+    const collapsed = sb.classList.toggle('collapsed');
+    localStorage.setItem('sb_col', collapsed ? '1' : '0');
+  }
+  (function initSidebarState() {
+    if (!mq.matches && localStorage.getItem('sb_col') === '1') {
+      document.getElementById('sidebar').classList.add('collapsed');
+    }
+  })();
+
+  // ── Utilitários ──────────────────────────────────────────────────
+  function esc(s) {
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  // ── Markdown da resposta da IA → HTML ─────────────────────────────
+  // A IA responde em markdown (negrito, tabela, lista). Antes de 29/07/2026
+  // o chat fazia chatAddBot(esc(resposta)): escapava e jogava como texto, e
+  // o cliente via "| Veiculo | Passagens |" e "**5 veiculos**" crus na tela.
+  // Conversor proprio em vez de biblioteca: a CSP do vhost so permite
+  // script 'self', entao CDN nao carrega, e o vocabulario que a IA usa e
+  // estreito e conhecido. SEGURANCA: escapa PRIMEIRO, converte depois —
+  // nada que venha do modelo pode virar HTML ativo.
+  function _mdInline(s) {
+    return s
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, '$1<em>$2</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+  }
+
+  function mdParaHtml(txt) {
+    // O DeepSeek as vezes vaza sintaxe de tool-call como texto puro
+    // (defeito conhecido, ~1% das respostas). Nao pode chegar na tela.
+    let limpo = String(txt ?? '').replace(/<[｜|]{1,2}DSML[｜|]{1,2}[^>]*>/g, '').trim();
+    const L = esc(limpo).split('\n');
+    const cels = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+    const out = [];
+    let i = 0;
+    while (i < L.length) {
+      const l = L[i];
+      // tabela: linha de | ... | seguida de separador |---|---|
+      if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < L.length && /^\s*\|[\s:|-]+\|\s*$/.test(L[i+1])) {
+        const head = cels(l);
+        i += 2;
+        const corpo = [];
+        while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) { corpo.push(cels(L[i])); i++; }
+        out.push('<div class="table-wrap"><table class="inline-table"><thead><tr>' +
+          head.map(h => '<th>' + _mdInline(h) + '</th>').join('') +
+          '</tr></thead><tbody>' +
+          corpo.map(r => '<tr>' + r.map(c => '<td>' + _mdInline(c) + '</td>').join('') + '</tr>').join('') +
+          '</tbody></table></div>');
+        continue;
+      }
+      if (/^\s*#{1,6}\s+/.test(l)) {
+        out.push('<div class="chat-h">' + _mdInline(l.replace(/^\s*#{1,6}\s+/, '')) + '</div>');
+        i++; continue;
+      }
+      if (/^\s*([-*•])\s+/.test(l)) {
+        const it = [];
+        while (i < L.length && /^\s*([-*•])\s+/.test(L[i])) { it.push(L[i].replace(/^\s*([-*•])\s+/, '')); i++; }
+        out.push('<ul class="chat-lista">' + it.map(t => '<li>' + _mdInline(t) + '</li>').join('') + '</ul>');
+        continue;
+      }
+      if (/^\s*\d+[.)]\s+/.test(l)) {
+        const it = [];
+        while (i < L.length && /^\s*\d+[.)]\s+/.test(L[i])) { it.push(L[i].replace(/^\s*\d+[.)]\s+/, '')); i++; }
+        out.push('<ol class="chat-lista">' + it.map(t => '<li>' + _mdInline(t) + '</li>').join('') + '</ol>');
+        continue;
+      }
+      if (!l.trim() || /^\s*[-–—]{3,}\s*$/.test(l)) { i++; continue; }
+      const p = [];
+      while (i < L.length && L[i].trim()
+             && !/^\s*([-*•]|\d+[.)]|#{1,6})\s+/.test(L[i])
+             && !/^\s*\|/.test(L[i])
+             && !/^\s*[-–—]{3,}\s*$/.test(L[i])) { p.push(L[i]); i++; }
+      if (p.length) out.push('<p class="chat-p">' + _mdInline(p.join('<br>')) + '</p>');
+    }
+    return out.join('') || esc(limpo);
+  }
+
+  function statusPill(st) {
+    const map = {
+      'em movimento':           ['mov','dot-green', 'Em movimento'],
+      'parado c/ motor ligado': ['par','dot-yellow','Motor ligado'],
+      'desligado':              ['des','dot-gray',  'Desligado'],
+      'sem dados':              ['nd', 'dot-gray',  'Sem dados'],
+    };
+    const [cls, dot, lbl] = map[st] || ['nd','dot-gray', esc(st || 'Sem dados')];
+    return `<span class="status ${cls}"><span class="dot ${dot}"></span>${lbl}</span>`;
+  }
+
+  function fmtEndereco(s, max) {
+    if (!s) return '—';
+    const ESTADOS = {
+      'Acre':'AC','Alagoas':'AL','Amapá':'AP','Amazonas':'AM','Bahia':'BA',
+      'Ceará':'CE','Distrito Federal':'DF','Espírito Santo':'ES','Goiás':'GO',
+      'Maranhão':'MA','Mato Grosso':'MT','Mato Grosso do Sul':'MS',
+      'Minas Gerais':'MG','Pará':'PA','Paraíba':'PB','Paraná':'PR',
+      'Pernambuco':'PE','Piauí':'PI','Rio de Janeiro':'RJ','Rio Grande do Norte':'RN',
+      'Rio Grande do Sul':'RS','Rondônia':'RO','Roraima':'RR','Santa Catarina':'SC',
+      'São Paulo':'SP','Sergipe':'SE','Tocantins':'TO',
+    };
+    const parts = s.split(',').map(p => p.trim()).filter(Boolean);
+    if (parts.at(-1) === 'Brasil') parts.pop();
+    const sigla = ESTADOS[parts.at(-1)] || parts.at(-1);
+    const cidade = parts.length >= 3 ? parts.at(-2) : '';
+    const rua = parts.slice(0, -2).join(', ');
+    const curta = [rua, cidade ? cidade + ' - ' + sigla : sigla].filter(Boolean).join(', ');
+    return max && curta.length > max ? curta.slice(0, max - 1) + '…' : curta;
+  }
+
+  async function exportarRelatorio(tipo, fmt, de, ate) {
+    const path = `/client/relatorios/${tipo}?de=${de}&ate=${ate}&formato=${fmt}`;
+    const res = await api('GET', path);
+    if (!res || !res.ok) { toast('Erro na exportação'); return; }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${tipo}.${fmt}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function exportCSV(filename, headers, rows) {
+    const csvRows = [headers, ...rows].map(r =>
+      r.map(c => '"' + String(c ?? '').replace(/"/g,'""') + '"').join(',')
+    ).join('\r\n');
+    const blob = new Blob(['﻿' + csvRows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Idle timer (10 min) ──────────────────────────────────────────
+  const IDLE_MS = 10 * 60 * 1000;
+  let _idleTimer = null;
+  function resetIdle() {
+    clearTimeout(_idleTimer);
+    _idleTimer = setTimeout(() => { limparChat(); toast('Chat limpo por inatividade.', 4000); }, IDLE_MS);
+  }
+  ['click','keydown','touchstart'].forEach(ev => document.addEventListener(ev, resetIdle, { passive: true }));
+  resetIdle();
+
+  // ── Navegação ────────────────────────────────────────────────────
+  let _secAtual = '';
+  const _SECS = ['dashboard','veiculos','motoristas','eventos','cercas','relatorios','movichat','conta'];
+
+  const _SEC_LABELS = {
+    dashboard:'Dashboard', veiculos:'Veículos',
+    motoristas:'Motoristas', eventos:'Eventos', cercas:'Cercas Virtuais', relatorios:'Relatórios',
+    movichat:'MoviChat IA', conta:'Minha Conta'
+  };
+
+  function irPara(sec) {
+    _SECS.forEach(s => {
+      const pg  = document.getElementById('pg-' + s);
+      const nav = document.getElementById('nav-' + s);
+      if (pg) { pg.style.display = 'none'; pg.classList.remove('active'); }
+      if (nav) nav.classList.remove('active');
+    });
+
+    const pg  = document.getElementById('pg-' + sec);
+    const nav = document.getElementById('nav-' + sec);
+    if (!pg) return;
+
+    if (sec === 'movichat') { pg.style.display = 'flex'; pg.classList.add('active'); }
+    else pg.style.display = '';
+
+    if (nav) nav.classList.add('active');
+    _secAtual = sec;
+    const titleEl = document.getElementById('topbarTitle');
+    if (titleEl) titleEl.textContent = _SEC_LABELS[sec] || sec;
+    if (mq.matches) closeSidebarGlobal();
+
+    if      (sec === 'dashboard'  && !_dashLoad) carregarDashboard();
+    else if (sec === 'veiculos'   && !_veicLoad) carregarVeiculos();
+    else if (sec === 'motoristas' && !_motLoad)  carregarMotoristas();
+    else if (sec === 'eventos')    carregarEventos();
+    else if (sec === 'cercas')     carregarCercas();
+    else if (sec === 'relatorios') inicializarRel();
+    else if (sec === 'conta')      carregarConta();
+    else if (sec === 'movichat' && !_chatInit) inicializarChat();
+  }
+
+  // ── Cache de placas ──────────────────────────────────────────────
+  let _placasCache = [];
+
+  // ── Dashboard ────────────────────────────────────────────────────
+  let _dashLoad = false;
+  let _dashTimer = null;
+
+  async function carregarDashboard() {
+    _dashLoad = true;
+    const kpisEl = document.getElementById('dashKpis');
+    // Card "Eventos críticos" OCULTADO em 2026-07-29 a pedido do usuário.
+    // Só a exibição saiu: /client/eventos/resumo continua sendo consultado
+    // porque o mesmo número alimenta o badge da aba Eventos (ver abaixo).
+    // Para restaurar, devolver a 4a entrada aqui e no bloco de valores reais:
+    //   ['c-red','bi-exclamation-circle','Eventos críticos']
+    kpisEl.innerHTML = [
+      ['c-blue','bi-truck','Total frota'],['c-green','bi-play-circle','Em movimento'],
+      ['c-yellow','bi-pause-circle','Parados +1h']
+    ].map(([c,ic,l]) => `<div class="kpi-card ${c}"><div class="kpi-top"><div class="kpi-icon ${c}"><i class="bi ${ic}"></i></div></div><div class="kpi-skel"></div><div class="kpi-lbl">${l}</div></div>`).join('');
+
+    const [rPla, rPar, rEvt] = await Promise.allSettled([
+      api('GET', '/client/acoes/placas'),
+      api('GET', '/client/acoes/parados'),
+      api('GET', '/client/eventos/resumo'),
+    ]);
+
+    let placas = [];
+    if (rPla.status === 'fulfilled' && rPla.value?.ok) {
+      placas = await rPla.value.json();
+      _placasCache = placas;
+    }
+
+    let parados = 0;
+    if (rPar.status === 'fulfilled' && rPar.value?.ok) {
+      parados = (await rPar.value.json()).length;
+    }
+
+    let criticos = 0;
+    if (rEvt.status === 'fulfilled' && rEvt.value?.ok) {
+      const d = await rEvt.value.json();
+      criticos = d.critico ?? 0;
+    }
+
+    const emMov = placas.filter(v => v.status === 'em movimento').length;
+
+    // 4a entrada ([criticos, 'Eventos críticos', ...]) removida em 2026-07-29
+    // a pedido do usuário. `criticos` segue calculado: alimenta o badge da aba.
+    kpisEl.innerHTML = [
+      [placas.length, 'Total frota',      'c-blue',  'bi-truck'],
+      [emMov,         'Em movimento',     'c-green', 'bi-play-circle'],
+      [parados,       'Parados +1h',      'c-yellow','bi-pause-circle'],
+    ].map(([v,l,c,ic]) => `<div class="kpi-card ${c}">
+      <div class="kpi-top"><div class="kpi-icon ${c}"><i class="bi ${ic}"></i></div></div>
+      <div class="kpi-val">${v}</div><div class="kpi-lbl">${l}</div>
+    </div>`).join('');
+
+    const badge = document.getElementById('badgeEventos');
+    badge.textContent = criticos;
+    badge.style.display = criticos > 0 ? 'inline' : 'none';
+
+    const tbody = document.getElementById('dashTbody');
+    if (!placas.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Sem dados de frota</td></tr>';
+    } else {
+      tbody.innerHTML = placas.map(v => `<tr>
+        <td><strong>${esc(v.placa)}</strong></td>
+        <td>${statusPill(v.status)}</td>
+        <td>${v.velocidade ? v.velocidade + ' km/h' : '—'}</td>
+        <td style="font-size:.82rem;max-width:180px" title="${esc(v.local||'')}">${fmtEndereco(v.local, 30)}</td>
+        <td style="font-size:.82rem">${esc(v.motorista || '—')}</td>
+        <td style="font-size:.82rem">${esc(v.atualizado_em || '—')}</td>
+      </tr>`).join('');
+    }
+
+    document.getElementById('dashInfo').textContent =
+      'Atualizado às ' + new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) + ' · auto-refresh 60s';
+
+    clearTimeout(_dashTimer);
+    _dashTimer = setTimeout(() => { if (_secAtual === 'dashboard') { _dashLoad = false; carregarDashboard(); } }, 60000);
+  }
+
+  // ── Veículos (cards / lista) ──────────────────────────────────────
+  let _veicLoad = false;
+  let _veicDados = [];
+  let _veicView = 'cards';
+
+  function setVeicView(v) {
+    _veicView = v;
+    document.getElementById('btnVCards').classList.toggle('active', v === 'cards');
+    document.getElementById('btnVList').classList.toggle('active', v === 'list');
+    filtrarVeiculos();
+  }
+
+  async function carregarVeiculos() {
+    _veicLoad = true;
+    const grid = document.getElementById('veicGrid');
+    grid.style.display = '';
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--text2)">Carregando...</div>';
+    const r = await api('GET', '/client/acoes/placas');
+    if (!r || !r.ok) {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--red);padding:32px">Erro ao carregar veículos.</div>';
+      return;
+    }
+    _veicDados = await r.json();
+    _placasCache = _veicDados;
+    // Populate datalist for search
+    document.getElementById('veicDL').innerHTML = _veicDados.map(v => `<option value="${esc(v.placa)}">`).join('');
+    filtrarVeiculos();
+  }
+
+  function filtrarVeiculos() {
+    const busca  = (document.getElementById('veicBusca').value || '').toLowerCase();
+    const filtSt = document.getElementById('veicStatus').value;
+    const grid   = document.getElementById('veicGrid');
+
+    const lista = _veicDados.filter(v => {
+      const matchB = !busca || v.placa.toLowerCase().includes(busca) || (v.apelido||'').toLowerCase().includes(busca);
+      const matchS = !filtSt || v.status === filtSt;
+      return matchB && matchS;
+    });
+
+    if (!lista.length) {
+      grid.style.display = '';
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:32px;color:var(--text2)">Nenhum veículo encontrado</div>';
+      return;
+    }
+
+    const clsMap = { 'em movimento': 'mov', 'parado c/ motor ligado': 'par', 'desligado': 'des' };
+
+    if (_veicView === 'list') {
+      grid.style.display = 'block';
+      grid.innerHTML = `<div class="table-wrap"><table class="veic-lista">
+        <thead><tr><th>Placa</th><th>Status</th><th>Vel.</th><th>Motorista</th><th>Local</th><th>Atualizado</th><th></th></tr></thead>
+        <tbody>${lista.map(v => `<tr>
+          <td><strong>${esc(v.placa)}</strong></td>
+          <td>${statusPill(v.status)}</td>
+          <td>${v.velocidade ? v.velocidade + ' km/h' : '—'}</td>
+          <td style="font-size:.8rem">${esc(v.motorista || '—')}</td>
+          <td style="font-size:.78rem;max-width:200px" title="${esc(v.local||'')}">${fmtEndereco(v.local, 30)}</td>
+          <td style="font-size:.8rem;white-space:nowrap">${esc(v.atualizado_em || '—')}</td>
+          <td><button class="vc-btn primary" style="padding:5px 10px;font-size:.72rem;white-space:nowrap" onclick="abrirHistDrawer('${esc(v.placa)}')"><i class="bi bi-clock-history"></i> Histórico</button></td>
+        </tr>`).join('')}</tbody>
+      </table></div>`;
+    } else {
+      grid.style.display = '';
+      grid.innerHTML = lista.map(v => {
+        const cls = clsMap[v.status] || 'des';
+        const info = [
+          v.velocidade ? `<span><i class="bi bi-speedometer2"></i> ${v.velocidade} km/h</span>` : null,
+          v.motorista  ? `<span><i class="bi bi-person"></i> ${esc(v.motorista)}</span>` : null,
+          v.local      ? `<span title="${esc(v.local||'')}"><i class="bi bi-geo-alt"></i> ${fmtEndereco(v.local, 35)}</span>` : null,
+          v.atualizado_em ? `<span><i class="bi bi-clock"></i> ${esc(v.atualizado_em)}</span>` : null,
+        ].filter(Boolean).join('');
+
+        return `<div class="vc ${cls}">
+          <div class="vc-top">
+            <div class="vc-placa">${esc(v.placa)}</div>
+            ${statusPill(v.status)}
+          </div>
+          <div class="vc-info">${info || '<span style="color:var(--text2)">Sem dados recentes</span>'}</div>
+          <div class="vc-actions">
+            <button class="vc-btn primary" onclick="abrirHistDrawer('${esc(v.placa)}')"><i class="bi bi-clock-history"></i> Histórico</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  function exportVeiculos(fmt) {
+    if (fmt === 'csv') {
+      exportCSV('veiculos_' + new Date().toISOString().split('T')[0] + '.csv',
+        ['Placa','Status','Velocidade (km/h)','Local','Motorista','Atualizado'],
+        _veicDados.map(v => [v.placa, v.status, v.velocidade ?? '', v.local ?? '', v.motorista ?? '', v.atualizado_em ?? ''])
+      );
+    } else {
+      const hoje = new Date().toISOString().split('T')[0];
+      exportarRelatorio('resumo-frota', 'xlsx', hoje, hoje);
+    }
+  }
+
+  // ── Drawer: Histograma ──────────────────────────────────────────
+  let _histDrawerPlaca = '';
+  let _histDrawerDados = null;
+
+  async function abrirHistDrawer(placa) {
+    _histDrawerPlaca = placa;
+    const hoje = new Date().toISOString().split('T')[0];
+    const inp = document.getElementById('histDrawerData');
+    inp.value = hoje;
+    inp.max   = hoje;
+    document.getElementById('histNavNext').disabled = true;
+    document.getElementById('histDrawerTitulo').textContent = placa;
+    document.getElementById('histDrawerBg').classList.add('open');
+    document.getElementById('histDrawer').classList.add('open');
+    await _carregarHistDrawer(placa, hoje);
+  }
+
+  async function _carregarHistDrawer(placa, data) {
+    const body = document.getElementById('histDrawerBody');
+    body.innerHTML = '<div style="text-align:center;padding:32px;color:var(--text2)"><i class="bi bi-hourglass-split" style="font-size:1.4rem"></i><div style="margin-top:8px;font-size:.84rem">Carregando...</div></div>';
+    const r = await api('GET', '/client/histograma?placa=' + encodeURIComponent(placa) + '&data=' + data);
+    if (!r || !r.ok) {
+      body.innerHTML = '<div style="color:var(--red);padding:20px;font-size:.84rem"><i class="bi bi-exclamation-circle"></i> Erro ao consultar.</div>';
+      return;
+    }
+    const d = await r.json();
+    _histDrawerDados = d;
+    if (!d.disponivel) {
+      body.innerHTML = '<div style="color:var(--text2);padding:20px;font-size:.84rem">' + esc(d.mensagem || 'Sem dados para esta data.') + '</div>';
+      return;
+    }
+
+    const hoje = new Date().toISOString().split('T')[0];
+    const nextBtn = document.getElementById('histNavNext');
+    if (nextBtn) nextBtn.disabled = data >= hoje;
+
+    const exportCSVBtn = `<button class="btn btn-secondary btn-sm" onclick="exportHistDrawerCSV()"><i class="bi bi-filetype-csv"></i> Exportar CSV</button>`;
+
+    body.innerHTML = renderHistograma(d)
+      + `<div class="export-row" style="margin-top:16px">${exportCSVBtn}</div>`;
+  }
+
+  async function recarregarHistDrawer() {
+    const data = document.getElementById('histDrawerData').value;
+    if (!data || !_histDrawerPlaca) return;
+    const hoje = new Date().toISOString().split('T')[0];
+    const nextBtn = document.getElementById('histNavNext');
+    if (nextBtn) nextBtn.disabled = data >= hoje;
+    await _carregarHistDrawer(_histDrawerPlaca, data);
+  }
+
+  function navHistData(delta) {
+    const inp = document.getElementById('histDrawerData');
+    const d = new Date(inp.value + 'T12:00:00');
+    d.setDate(d.getDate() + delta);
+    const hoje = new Date().toISOString().split('T')[0];
+    const nova = d.toISOString().split('T')[0];
+    if (nova > hoje) return;
+    inp.value = nova;
+    document.getElementById('histNavNext').disabled = nova >= hoje;
+    _carregarHistDrawer(_histDrawerPlaca, nova);
+  }
+
+  function exportHistDrawerCSV() {
+    const d = _histDrawerDados;
+    if (!d) return;
+    exportCSV('hist_' + d.placa + '_' + d.data.replace(/\//g,'-') + '.csv',
+      ['Hora','Estado','Eventos'],
+      (d.horas || []).map((h, i) => [String(i).padStart(2,'0') + ':00', h.estado,
+        (h.eventos || []).map(e => e.hora + ' ' + e.tipo).join('; ')])
+    );
+  }
+
+  function fecharHistDrawer() {
+    document.getElementById('histDrawerBg').classList.remove('open');
+    document.getElementById('histDrawer').classList.remove('open');
+  }
+
+  function abrirPosModal(d) {
+    if (!d || !d.registros) return;
+    document.getElementById('posRegTitulo').textContent = d.placa + ' — ' + d.data;
+    const rows = d.registros;
+    document.getElementById('posRegBody').innerHTML = !rows.length
+      ? '<p style="padding:16px;color:var(--text2)">Sem registros de posição para este dia.</p>'
+      : `<table class="inline-table"><thead><tr>
+          <th>Hora</th><th>Evento</th><th>Vel.</th><th>Ign.</th><th>Endereço</th><th>Motorista</th>
+        </tr></thead><tbody>${rows.map(p => `<tr>
+          <td style="white-space:nowrap">${esc(p.hora)}</td>
+          <td>${esc(p.tipo_evento || '—')}</td>
+          <td style="white-space:nowrap">${p.velocidade ? p.velocidade + ' km/h' : '—'}</td>
+          <td><span class="${p.ignicao ? 'ign-on' : 'ign-off'}" title="${p.ignicao ? 'Ligada' : 'Desligada'}"></span></td>
+          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(p.endereco || '')}">${fmtEndereco(p.endereco)}</td>
+          <td>${esc(p.motorista || '—')}</td>
+        </tr>`).join('')}</tbody></table>`;
+    document.getElementById('posRegModal').style.display = 'flex';
+  }
+
+  function fecharPosModal() {
+    document.getElementById('posRegModal').style.display = 'none';
+  }
+
+  // ── Posições ─────────────────────────────────────────────────────
+  let _histAtual = null;
+
+  function inicializarPos() {
+    const hoje = new Date().toISOString().split('T')[0];
+    const inp = document.getElementById('posData');
+    if (!inp.value) { inp.value = hoje; inp.max = hoje; }
+    popularPosPlacas();
+  }
+
+  async function popularPosPlacas() {
+    const sel = document.getElementById('posPlaca');
+    if (sel.options.length > 1) return;
+    let placas = _placasCache;
+    if (!placas.length) {
+      const r = await api('GET', '/client/acoes/placas');
+      if (r && r.ok) { placas = await r.json(); _placasCache = placas; }
+    }
+    sel.innerHTML = '<option value="">— Selecione a placa —</option>' +
+      placas.map(v => `<option value="${esc(v.placa)}">${esc(v.placa)}${v.apelido !== v.placa ? ' · ' + esc(v.apelido) : ''}</option>`).join('');
+  }
+
+  async function consultarHistograma() {
+    const placa = (document.getElementById('posPlaca').value || '').trim();
+    const data  = document.getElementById('posData').value;
+    if (!placa) { toast('Informe uma placa.'); return; }
+    if (!data)  { toast('Informe uma data.'); return; }
+
+    const res = document.getElementById('posResultado');
+    res.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text2)">Consultando...</div>';
+    document.getElementById('posExportRow').style.display = 'none';
+
+    const r = await api('GET', '/client/histograma?placa=' + encodeURIComponent(placa) + '&data=' + data);
+    if (!r || !r.ok) { res.innerHTML = '<div style="color:var(--red)">Erro ao consultar.</div>'; return; }
+    const d = await r.json();
+    if (!d.disponivel) { res.innerHTML = '<div style="color:var(--text2)">' + esc(d.mensagem || 'Sem dados.') + '</div>'; return; }
+    _histAtual = d;
+    res.innerHTML = renderHistograma(d);
+    if (d.registros && d.registros.length) {
+      res.innerHTML += `<button class="btn btn-secondary btn-sm" style="margin-top:12px" onclick="abrirPosModal(_histAtual)"><i class="bi bi-table"></i> Registros do dia (${d.registros.length})</button>`;
+    }
+    document.getElementById('posExportRow').style.display = 'flex';
+  }
+
+  function exportHistCSV() {
+    if (!_histAtual) return;
+    const d = _histAtual;
+    exportCSV('histograma_' + d.placa + '_' + d.data + '.csv',
+      ['Hora','Estado','Eventos'],
+      (d.horas || []).map((h, i) => [String(i).padStart(2,'0') + ':00', h.estado, h.eventos || ''])
+    );
+  }
+
+  function exportHistXLSX() {
+    const data = document.getElementById('posData').value;
+    exportarRelatorio('resumo-frota', 'xlsx', data, data);
+  }
+
+  function exportHistPDF() {
+    const data = document.getElementById('posData').value;
+    exportarRelatorio('resumo-frota', 'pdf', data, data);
+  }
+
+  function renderHistograma(d) {
+    const r = d.resumo || {};
+    const resumo = r.km_rodados !== undefined ? `
+      <div class="hist-resumo" style="margin-bottom:16px">
+        <div class="hist-item"><div class="val">${Math.round(r.km_rodados||0)} km</div><div class="lbl">KM rodados</div></div>
+        <div class="hist-item"><div class="val">${r.max_velocidade||0} km/h</div><div class="lbl">Vel. máxima</div></div>
+        <div class="hist-item"><div class="val">${r.qtd_ignicao||0}×</div><div class="lbl">Ignições</div></div>
+        <div class="hist-item"><div class="val" style="color:${r.excessos?'var(--red)':'inherit'}">${r.excessos||0}×</div><div class="lbl">Excessos</div></div>
+      </div>` : '';
+    const registros = d.registros || [];
+    const statusCls = { 'Ignição Ligada':'dot-green','Ignição Desligada':'dot-gray','Excesso de Velocidade':'dot-red','Parado':'dot-yellow' };
+    const tabelaRegs = registros.length ? `
+      <div class="table-wrap" style="max-height:420px;overflow-y:auto">
+        <table class="table" style="font-size:.8rem">
+          <thead><tr><th>Hora</th><th>Evento</th><th>Vel.</th><th>Localização</th><th>Motorista</th></tr></thead>
+          <tbody>${registros.map(p => `<tr>
+            <td style="white-space:nowrap;font-family:monospace">${esc(p.hora)}</td>
+            <td style="white-space:nowrap"><span class="dot ${statusCls[p.tipo_evento]||( p.ignicao?'dot-green':'dot-gray')}" style="display:inline-block;margin-right:4px"></span>${esc(p.tipo_evento||'—')}</td>
+            <td style="white-space:nowrap">${p.velocidade ? p.velocidade + ' km/h' : '—'}</td>
+            <td style="max-width:200px" title="${esc(p.endereco||'')}">${fmtEndereco(p.endereco)}</td>
+            <td style="font-size:.76rem;color:var(--text2)">${esc(p.motorista||'—')}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>` : `<div style="color:var(--text2);font-size:.84rem;padding:12px 0">Sem registros de posição para este dia.</div>`;
+    return `<div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <strong style="font-size:.95rem">${esc(d.apelido||d.placa)}</strong>
+        <span style="font-size:.76rem;color:var(--text2);background:var(--bg2);padding:2px 8px;border-radius:4px">${esc(d.data)}</span>
+      </div>
+      ${resumo}${tabelaRegs}
+    </div>`;
+  }
+
+  // ── Motoristas ──────────────────────────────────────────────────
+  let _motLoad = false;
+  let _motDados = [];
+  let _motEmUso = new Set();
+
+  async function carregarMotoristas() {
+    _motLoad = true;
+    document.getElementById('motTbody').innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Carregando...</td></tr>';
+    const [rMot, rPla] = await Promise.allSettled([
+      api('GET', '/client/acoes/motoristas'),
+      _placasCache.length ? Promise.resolve(null) : api('GET', '/client/acoes/placas'),
+    ]);
+    if (rMot.status !== 'fulfilled' || !rMot.value?.ok) {
+      document.getElementById('motTbody').innerHTML = '<tr><td colspan="4" style="color:var(--red);text-align:center;padding:24px">Erro ao carregar</td></tr>';
+      return;
+    }
+    _motDados = await rMot.value.json();
+    if (rPla.status === 'fulfilled' && rPla.value?.ok) {
+      _placasCache = await rPla.value.json();
+    }
+    _motEmUso = new Set(_placasCache.filter(v => v.motorista).map(v => v.motorista));
+    filtrarMotoristas();
+  }
+
+  function filtrarMotoristas() {
+    const busca = (document.getElementById('motBusca').value || '').toLowerCase();
+    const filt  = document.getElementById('motFiltro').value;
+    const lista = _motDados.filter(m =>
+      (!busca || (m.nome||'').toLowerCase().includes(busca)) &&
+      (filt === '' || (filt === 'em_uso' ? _motEmUso.has(m.nome) : !_motEmUso.has(m.nome)))
+    );
+    const tbody = document.getElementById('motTbody');
+    if (!lista.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text2)">Nenhum resultado</td></tr>'; return; }
+    tbody.innerHTML = lista.map(m => {
+      const emUso = _motEmUso.has(m.nome);
+      return `<tr>
+        <td>${esc(m.nome||'—')}</td>
+        <td style="font-size:.82rem;color:var(--text2)">${esc(m.id_externo||'—')}</td>
+        <td style="font-size:.82rem">${esc(m.ultima_vez_visto||'—')}</td>
+        <td><span class="sp ${emUso?'sp-mov':'sp-nd'}">${emUso?'Em uso':'Ativo'}</span></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function exportMotoristas() {
+    exportCSV('motoristas_' + new Date().toISOString().split('T')[0] + '.csv',
+      ['Nome','ID Externo','Último Registro','Status'],
+      _motDados.map(m => [m.nome||'', m.id_externo||'', m.ultima_vez_visto||'', _motEmUso.has(m.nome)?'Em uso':'Ativo'])
+    );
+  }
+
+  // ── Eventos ─────────────────────────────────────────────────────
+  let _evtDados = [];
+
+  function inicEvtDatas() {
+    const hoje  = new Date().toISOString().split('T')[0];
+    const _30d  = new Date(Date.now() - 29*86400000).toISOString().split('T')[0];
+    const de = document.getElementById('evtDe');
+    const ate = document.getElementById('evtAte');
+    if (!de.value) { de.value = _30d; de.max = hoje; }
+    if (!ate.value) { ate.value = hoje; ate.max = hoje; }
+  }
+
+  async function carregarEventos() {
+    inicEvtDatas();
+    const sev = document.getElementById('evtSev').value;
+    const res = document.getElementById('evtRes').value;
+    const de  = document.getElementById('evtDe').value;
+    const ate = document.getElementById('evtAte').value;
+    const tbody = document.getElementById('evtTbody');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Carregando...</td></tr>';
+
+    let url = '/client/eventos?limite=500';
+    if (sev) url += '&severidade=' + sev;
+    if (res !== '') url += '&resolvido=' + res;
+    if (de)  url += '&de=' + de;
+    if (ate) url += '&ate=' + ate;
+
+    const r = await api('GET', url);
+    if (!r || !r.ok) { tbody.innerHTML = '<tr><td colspan="6" style="color:var(--red);text-align:center;padding:24px">Erro ao carregar</td></tr>'; return; }
+    _evtDados = await r.json();
+
+    // Resumo por severidade
+    const resumoEl = document.getElementById('evtResumo');
+    const cnt = { critico:0, aviso:0, info:0 };
+    _evtDados.forEach(e => { cnt[e.severidade] = (cnt[e.severidade]||0) + 1; });
+    resumoEl.innerHTML = [
+      ['critico','sev-critico','Críticos'],
+      ['aviso',  'sev-aviso',  'Avisos'],
+      ['info',   'sev-info',   'Info'],
+    ].map(([k,cls,lbl]) => cnt[k] ? `<span class="sp ${cls}">${cnt[k]} ${lbl}</span>` : '').join('');
+
+    if (!_evtDados.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Sem dados para o filtro selecionado</td></tr>'; return; }
+
+    tbody.innerHTML = _evtDados.map(e => {
+      const sevCls = { critico:'sev-critico', aviso:'sev-aviso', info:'sev-info' }[e.severidade] || 'sp-nd';
+      return `<tr>
+        <td><strong>${esc(e.placa)}</strong></td>
+        <td style="font-size:.82rem">${esc(e.subtipo||e.tipo)}</td>
+        <td><span class="sp ${sevCls}">${esc(e.severidade)}</span></td>
+        <td style="font-size:.82rem;white-space:nowrap">${esc(e.ocorreu_em)}</td>
+        <td style="font-size:.82rem;max-width:160px" title="${esc(e.endereco||'')}">${fmtEndereco(e.endereco, 40)}</td>
+        <td style="font-size:.82rem">${esc(e.motorista||'—')}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function exportEventos() {
+    exportCSV('eventos_' + new Date().toISOString().split('T')[0] + '.csv',
+      ['Placa','Tipo','Severidade','Data/Hora','Endereço','Motorista'],
+      _evtDados.map(e => [e.placa, e.subtipo||e.tipo, e.severidade, e.ocorreu_em, e.endereco||'', e.motorista||''])
+    );
+  }
+
+  // ── Cercas Virtuais ────────────────────────────────────────────────
+  let _cercDados = [];
+
+  async function carregarCercas() {
+    const r = await api('GET', '/client/cercas');
+    if (!r || !r.ok) {
+      document.getElementById('cercTbody').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Não foi possível carregar as cercas.</td></tr>';
+      return;
+    }
+    const d = await r.json();
+    _cercDados = d.cercas || [];
+    renderCercas();
+  }
+
+  function renderCercas() {
+    const tbody = document.getElementById('cercTbody');
+    if (!_cercDados.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text2)">Nenhuma cerca cadastrada ainda.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = _cercDados.map(c => `
+      <tr>
+        <td style="font-weight:500">${esc(c.nome)}</td>
+        <td>${c.raio_m} m</td>
+        <td style="font-size:.82rem;color:var(--text2)">${c.placas.length ? c.placas.map(esc).join(', ') : '—'}</td>
+        <td><span class="badge ${c.ativo?'badge-active':'badge-inactive'}">${c.ativo?'Ativa':'Desativada'}</span></td>
+        <td style="font-size:.8rem;color:var(--text2)">${c.criado_em ? new Date(c.criado_em).toLocaleDateString('pt-BR') : '—'}</td>
+        <td><button class="btn btn-secondary btn-sm" onclick="alternarCerca(${c.id}, ${!c.ativo})">${c.ativo ? 'Desativar' : 'Ativar'}</button></td>
+      </tr>`).join('');
+  }
+
+  async function alternarCerca(id, novoAtivo) {
+    const r = await api('PATCH', `/client/cercas/${id}?ativo=${novoAtivo}`);
+    if (!r) return;
+    if (!r.ok) { toast('Erro ao atualizar a cerca.'); return; }
+    toast(novoAtivo ? 'Cerca ativada.' : 'Cerca desativada.');
+    carregarCercas();
+  }
+
+  async function abrirNovaCerca() {
+    document.getElementById('cercNome').value = '';
+    document.getElementById('cercEndereco').value = '';
+    document.getElementById('cercCep').value = '';
+    document.getElementById('cercRaio').value = 100;
+    document.getElementById('cercRaioVal').textContent = '100';
+
+    // _placasCache é populado pelo Dashboard -- se o usuário entrou direto
+    // em Cercas sem passar por lá, busca na hora.
+    if (!_placasCache.length) {
+      const rp = await api('GET', '/client/acoes/placas');
+      if (rp && rp.ok) _placasCache = await rp.json();
+    }
+    const listEl = document.getElementById('cercPlacasList');
+    if (!_placasCache.length) {
+      listEl.innerHTML = '<span style="color:var(--text2)">Nenhum veículo encontrado.</span>';
+    } else {
+      listEl.innerHTML = _placasCache.map(v => `
+        <label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer">
+          <input type="checkbox" value="${esc(v.placa)}" class="cerc-placa-chk">
+          <span>${esc(v.placa)}${v.apelido && v.apelido !== v.placa ? ' · ' + esc(v.apelido) : ''}</span>
+        </label>`).join('');
+    }
+
+    const m = document.getElementById('cercaModal');
+    m.style.display = 'flex';
+    m.style.alignItems = 'center';
+    m.style.justifyContent = 'center';
+    setTimeout(() => { document.getElementById('cercNome').focus(); }, 100);
+  }
+
+  function fecharCercaModal() {
+    document.getElementById('cercaModal').style.display = 'none';
+  }
+
+  async function salvarCerca() {
+    const nome     = document.getElementById('cercNome').value.trim();
+    const endereco = document.getElementById('cercEndereco').value.trim();
+    const cep      = document.getElementById('cercCep').value.trim();
+    const raio_m   = parseInt(document.getElementById('cercRaio').value, 10);
+    const placas   = Array.from(document.querySelectorAll('.cerc-placa-chk:checked')).map(el => el.value);
+    const btn      = document.getElementById('cercSalvarBtn');
+
+    if (!nome)     { toast('Informe o nome da cerca.'); return; }
+    if (!endereco) { toast('Informe o endereço.'); return; }
+
+    btn.disabled = true; btn.textContent = 'Salvando...';
+    const r = await api('POST', '/client/cercas', { nome, endereco, cep: cep || null, raio_m, placas });
+    btn.disabled = false; btn.textContent = 'Salvar';
+    if (!r) return;
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      toast(d.detail || 'Erro ao criar a cerca.', 5000);
+      return;
+    }
+    const d = await r.json();
+    fecharCercaModal();
+    const naoEncontradas = d.placas_nao_encontradas || [];
+    toast(naoEncontradas.length
+      ? `Cerca "${d.nome}" criada. Placas não encontradas: ${naoEncontradas.join(', ')}`
+      : `Cerca "${d.nome}" criada.`, 5000);
+    carregarCercas();
+  }
+
+  // ── Relatórios ───────────────────────────────────────────────────
+  const REL_TIPOS = [
+    { id:'ociosidade',         icon:'bi-pause-circle',     label:'Ociosidade',           desc:'Motor ligado parado' },
+    { id:'ranking-km',         icon:'bi-bar-chart',        label:'Quilometragem',         desc:'Ranking KM por veículo' },
+    { id:'excesso-velocidade', icon:'bi-speedometer2',     label:'Excesso de velocidade', desc:'Eventos de velocidade' },
+    { id:'sem-uso',            icon:'bi-moon',             label:'Sem uso',               desc:'Sem ignição no período' },
+    { id:'resumo-frota',       icon:'bi-clipboard-data',   label:'Resumo da frota',       desc:'KM · ocioso · excessos' },
+  ];
+
+  let _relTipo = null;
+  let _relInicializado = false;
+
+  function inicializarRel() {
+    const menu = document.getElementById('relMenu');
+    menu.innerHTML = REL_TIPOS.map(t => `
+      <div class="rel-item" id="rmi-${t.id}" onclick="selecionarRel('${t.id}')">
+        <i class="bi ${t.icon}" style="font-size:1rem;color:var(--blue);flex-shrink:0"></i>
+        <div><div style="font-weight:600;font-size:.88rem">${t.label}</div><div style="font-size:.72rem;color:var(--text2)">${t.desc}</div></div>
+      </div>`).join('');
+
+    if (!_relInicializado) {
+      _relInicializado = true;
+      selecionarRel('ociosidade');
+    } else if (_relTipo) {
+      const mi = document.getElementById('rmi-' + _relTipo);
+      if (mi) mi.classList.add('active');
+    }
+  }
+
+  function selecionarRel(tipo) {
+    _relTipo = tipo;
+    document.querySelectorAll('.rel-item').forEach(el => el.classList.remove('active'));
+    const mi = document.getElementById('rmi-' + tipo);
+    if (mi) mi.classList.add('active');
+
+    const t = REL_TIPOS.find(r => r.id === tipo);
+    const hoje  = new Date().toISOString().split('T')[0];
+    const ontem = new Date(Date.now()-86400000).toISOString().split('T')[0];
+    const _7d   = new Date(Date.now()-6*86400000).toISOString().split('T')[0];
+    const _30d  = new Date(Date.now()-29*86400000).toISOString().split('T')[0];
+    const isDia = tipo === 'resumo-frota';
+
+    document.getElementById('relPanel').innerHTML = `
+      <div style="font-weight:700;font-size:1rem;margin-bottom:16px;display:flex;align-items:center;gap:8px"><i class="bi ${t.icon}" style="color:var(--blue)"></i> ${t.label}</div>
+      <div style="font-size:.8rem;font-weight:600;color:var(--text2);margin-bottom:8px">Período</div>
+      <div class="periodo-grid" id="relPeriodos">
+        <button class="periodo-btn active" onclick="setRelPeriodo('${hoje}','${hoje}',this)">Hoje</button>
+        <button class="periodo-btn" onclick="setRelPeriodo('${ontem}','${ontem}',this)">Ontem</button>
+        ${!isDia ? `<button class="periodo-btn" onclick="setRelPeriodo('${_7d}','${hoje}',this)">7 dias</button>
+        <button class="periodo-btn" onclick="setRelPeriodo('${_30d}','${hoje}',this)">30 dias</button>` : ''}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <input type="date" id="relDe"  class="form-control" value="${hoje}" max="${hoje}" style="flex:1;min-width:130px">
+        <input type="date" id="relAte" class="form-control" value="${hoje}" max="${hoje}" style="flex:1;min-width:130px">
+        <button class="btn btn-secondary btn-sm" onclick="buscarRelatorio()">Buscar</button>
+      </div>
+      <div id="relResultado" style="color:var(--text2);font-size:.88rem">Buscando...</div>
+    `;
+    buscarRelatorio();
+  }
+
+  function setRelPeriodo(de, ate, btn) {
+    document.querySelectorAll('#relPeriodos .periodo-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const dEl = document.getElementById('relDe');
+    const aEl = document.getElementById('relAte');
+    if (dEl) dEl.value = de;
+    if (aEl) aEl.value = ate;
+    buscarRelatorio();
+  }
+
+  async function buscarRelatorio() {
+    if (!_relTipo) return;
+    const de  = document.getElementById('relDe')?.value;
+    const ate = document.getElementById('relAte')?.value;
+    if (!de || !ate) return;
+
+    const res = document.getElementById('relResultado');
+    if (!res) return;
+    res.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text2)">Buscando dados...</div>';
+
+    const r = await api('GET', '/client/relatorios/' + _relTipo + '?de=' + de + '&ate=' + ate);
+    if (!r) { res.innerHTML = '<div style="color:var(--red);padding:8px">Erro de conexão.</div>'; return; }
+    if (!r.ok) {
+      res.innerHTML = '<div style="color:var(--text2);padding:8px">Sem dados para este período.</div>';
+      return;
+    }
+    const dados = await r.json();
+    const html  = renderRelatorio(_relTipo, dados, de, ate);
+    const tipoAtual = _relTipo, deAtual = de, ateAtual = ate;
+
+    res.innerHTML = html + `<div class="export-row">
+      <button class="btn btn-secondary btn-sm" onclick="exportarRelatorio('${tipoAtual}','xlsx','${deAtual}','${ateAtual}')"><i class="bi bi-file-earmark-spreadsheet"></i> XLSX</button>
+      <button class="btn btn-secondary btn-sm" onclick="exportarRelatorio('${tipoAtual}','pdf','${deAtual}','${ateAtual}')"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
+    </div>`;
+  }
+
+  function renderRelatorio(tipo, dados, de, ate) {
+    const periodo = de === ate ? de : de + ' a ' + ate;
+
+    function tbl(cols, rows) {
+      if (!rows?.length) return '<p style="color:var(--text2);padding:8px">Nenhum dado para o período.</p>';
+      return `<div style="overflow-x:auto"><table class="inline-table">
+        <thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??'—'}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div>`;
+    }
+
+    if (tipo === 'resumo-frota') {
+      const t = dados.totais || {};
+      return `<div style="font-size:.8rem;color:var(--text2);margin-bottom:8px">${dados.data} — ${dados.empresa}</div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px">
+          <div class="hist-item"><div class="val">${t.km_total} km</div><div class="lbl">KM total frota</div></div>
+          <div class="hist-item"><div class="val">${t.com_dados}/${t.veiculos_frota}</div><div class="lbl">Com dados</div></div>
+          <div class="hist-item"><div class="val" style="color:var(--orange)">${t.ocioso_total_fmt}</div><div class="lbl">Ociosidade total</div></div>
+          <div class="hist-item"><div class="val" style="color:var(--green)">${t.movimento_total_fmt}</div><div class="lbl">Em movimento</div></div>
+        </div>
+        ${tbl(['Placa','KM','Ocioso','Em mov.','Excessos'],
+          (dados.por_veiculo||[]).map(v=>[v.placa,v.km,v.ocioso_fmt,v.movimento_fmt,v.excessos]))}`;
+    }
+    if (tipo === 'sem-uso') return `<p style="font-size:.8rem;color:var(--text2)">${periodo} — ${dados.total} de ${dados.total_frota} veículos (${dados.pct_sem_uso}%)</p>${tbl(['Placa','Apelido'],(dados.dados||[]).map(v=>[v.placa,v.apelido]))}`;
+    if (tipo === 'excesso-velocidade') return `<p style="font-size:.8rem;color:var(--text2)">${periodo} — ${dados.total} veículo(s)</p>${tbl(['Placa','Apelido','Excessos','Vel. máx'],(dados.dados||[]).map(v=>[v.placa,v.apelido,v.excessos+'x',v.vel_max+'km/h']))}`;
+    if (tipo === 'ranking-km') return `<p style="font-size:.8rem;color:var(--text2)">${periodo} — ${dados.total} veículo(s)</p>${tbl(['Placa','KM total','KM/dia','Vel.máx'],(dados.dados||[]).map(v=>[v.placa,v.km_total+'km',v.km_media+'km',v.vel_max+'km/h']))}`;
+    return `<p style="font-size:.8rem;color:var(--text2)">${periodo} — ${dados.total} veículo(s)</p>${tbl(['Placa','Tempo ocioso','% Ocioso','Em mov.'],(dados.dados||[]).map(v=>[v.placa,v.ocioso_fmt,v.pct_ocioso+'%',v.movimento_fmt]))}`;
+  }
+
+  // ── MoviChat IA ──────────────────────────────────────────────────
+  let _chatInit = false;
+
+  function inicializarChat() {
+    _chatInit = true;
+    // Mensagem de boas-vindas
+    chatAddBot(`<strong>Olá, ${esc(getNome() || 'usuário')}!</strong> Sou o <strong>MoviChat IA</strong>, assistente de frota da Movisat.<br><br>
+      <em>Este é um recurso em fase de testes.</em> Posso responder perguntas sobre sua frota em linguagem natural, usando inteligência artificial (Groq / Llama 3.1).<br><br>
+      Use os <strong>chips acima</strong> para consultas instantâneas (dados diretos, sem IA), ou <strong>digita sua pergunta</strong> abaixo para uma resposta gerada pela IA.<br><br>
+      <span style="font-size:.8rem;color:var(--text2)">Dica: "Quais veículos estão em movimento?" · "Tem algum excesso de velocidade hoje?" · "Resumo da frota"</span>`);
+  }
+
+  function limparChat() {
+    const msgs = document.getElementById('chatMsgs');
+    msgs.innerHTML = '';
+    _chatInit = false;
+    if (_secAtual === 'movichat') inicializarChat();
+  }
+
+  function chatAddBot(html) {
+    const msgs = document.getElementById('chatMsgs');
+    const row = document.createElement('div');
+    row.className = 'msg-row-chat bot';
+    row.innerHTML = `<div class="chat-avatar"><img src="/static/img/movisat_logo.png" alt="bot"></div><div class="bubble-bot">${html}</div>`;
+    msgs.appendChild(row);
+    requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
+    return row;
+  }
+
+  function chatAddUser(txt) {
+    const msgs = document.getElementById('chatMsgs');
+    const row = document.createElement('div');
+    row.className = 'msg-row-chat user';
+    row.innerHTML = `<div class="bubble-user">${esc(txt)}</div>`;
+    msgs.appendChild(row);
+    requestAnimationFrame(() => { msgs.scrollTop = msgs.scrollHeight; });
+  }
+
+  function chatAddTyping() {
+    const row = chatAddBot('<div class="typing-dots"><span></span><span></span><span></span></div>');
+    return row;
+  }
+
+  async function chatEnviar() {
+    const inp = document.getElementById('chatInput');
+    const txt = (inp.value || '').trim();
+    if (!txt) return;
+    if (txt.length > 500) { toast('Mensagem muito longa.'); return; }
+    inp.value = '';
+    chatAddUser(txt);
+    const typing = chatAddTyping();
+    const r = await api('POST', '/chat/mensagem', { pergunta: txt });
+    typing.remove();
+    if (!r) { chatAddBot('Erro de conexão.'); return; }
+    const data = await r.json();
+    if (!r.ok) { chatAddBot(esc(data.detail || 'Erro no serviço.')); return; }
+    chatAddBot(mdParaHtml(data.resposta));
+  }
+
+  async function chatAcao(tipo) {
+    const typing = chatAddTyping();
+
+    if (tipo === 'eventos-criticos') {
+      const [r1, r2] = await Promise.all([
+        api('GET', '/client/eventos?severidade=critico&resolvido=false&limite=20'),
+        api('GET', '/client/eventos?severidade=aviso&resolvido=false&limite=20'),
+      ]);
+      typing.remove();
+      const todos = [...((r1&&r1.ok)?await r1.json():[]), ...((r2&&r2.ok)?await r2.json():[])];
+      if (!todos.length) { chatAddBot('Nenhuma ocorrência pendente. Tudo certo! &#10003;'); return; }
+      chatAddBot(`<strong>${todos.length} evento(s) pendente(s)</strong><div style="overflow-x:auto;margin-top:8px"><table class="inline-table">
+        <thead><tr><th>Placa</th><th>Tipo</th><th>Hora</th></tr></thead>
+        <tbody>${todos.slice(0,15).map(e=>`<tr><td>${esc(e.placa)}</td><td>${esc(e.subtipo)}</td><td>${esc(e.ocorreu_em)}</td></tr>`).join('')}</tbody>
+      </table></div>${todos.length>15?`<small style="color:var(--text2)">+${todos.length-15} eventos. Veja em Eventos.</small>`:''}`);
+      return;
+    }
+
+    const r = await api('GET', '/client/acoes/' + tipo);
+    typing.remove();
+    if (!r || !r.ok) { chatAddBot('Erro ao consultar dados.'); return; }
+    const dados = await r.json();
+    if (!dados.length) { chatAddBot('Nenhum resultado.'); return; }
+
+    const COLS = {
+      'placas':             ['Placa','Status','Vel','Motorista'],
+      'em-movimento':       ['Placa','Vel.','Local','Motorista'],
+      'parados':            ['Placa','Parado há','Local'],
+      'excesso-velocidade': ['Placa','Excessos','Vel. máx'],
+      'motoristas':         ['Nome','Último registro','Ativo'],
+    };
+    const cols = COLS[tipo] || ['Placa','Status'];
+
+    const rows = dados.slice(0,20).map(v => {
+      if (tipo === 'em-movimento')       return `<tr><td>${esc(v.placa)}</td><td>${v.velocidade||0}km/h</td><td>${esc(v.local||'—')}</td><td>${esc(v.motorista||'—')}</td></tr>`;
+      if (tipo === 'parados')            return `<tr><td>${esc(v.placa)}</td><td>${v.parado_min?Math.round(v.parado_min/60)+'h'+String(v.parado_min%60).padStart(2,'0')+'m':'—'}</td><td>${esc(v.local||'—')}</td></tr>`;
+      if (tipo === 'excesso-velocidade') return `<tr><td>${esc(v.placa)}</td><td>${v.excessos}x</td><td>${v.max_velocidade}km/h</td></tr>`;
+      if (tipo === 'motoristas')         return `<tr><td>${esc(v.nome||'—')}</td><td>${esc(v.ultima_vez_visto||'—')}</td><td>${v.ativo?'Sim':'Não'}</td></tr>`;
+      return `<tr><td>${esc(v.placa)}</td><td>${statusPill(v.status)}</td><td>${v.velocidade||0}km/h</td><td>${esc(v.motorista||'—')}</td></tr>`;
+    }).join('');
+
+    chatAddBot(`<strong>${dados.length} resultado(s)</strong><div style="overflow-x:auto;margin-top:8px"><table class="inline-table">
+      <thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>${dados.length>20?`<small style="color:var(--text2)">Exibindo 20 de ${dados.length}.</small>`:''}`);
+  }
+
+  // ── Minha Conta ──────────────────────────────────────────────────
+  let _usrDados = [];
+  let _usrEditId = null;
+  const MAX_USR = 5;
+
+  async function carregarConta() {
+    const nome = getNome() || '—';
+    document.getElementById('contaNome').textContent = nome;
+    const initials = nome.split(' ').slice(0,2).map(w=>w[0]||'').join('').toUpperCase() || '?';
+    const avEl = document.getElementById('contaAvatar');
+    if (avEl) avEl.textContent = initials;
+
+    const r = await api('GET', '/client/usuarios');
+    if (!r || !r.ok) {
+      document.getElementById('contaUsrArea').style.display = 'none';
+      return;
+    }
+    _usrDados = await r.json();
+    document.getElementById('contaUsrArea').style.display = '';
+    const eu = _usrDados.find(u => u.nome === nome);
+    if (eu) document.getElementById('contaLogin').textContent = eu.login;
+    const naoOwners = _usrDados.filter(u => !u.is_owner).length;
+    const total = _usrDados.length;
+    document.getElementById('contaUsrInfo').textContent = total + ' usuário' + (total !== 1 ? 's' : '') + ' · ' + naoOwners + ' operador' + (naoOwners !== 1 ? 'es' : '') + ' de ' + MAX_USR + ' disponíveis';
+    renderUsrs();
+    carregarNotificacoes();
+  }
+
+  // ── Notificações ───────────────────────────────────────────────────
+  const NOTIF_TIPO_LABEL = {
+    alertas_rastreador: 'Alertas do rastreador',
+    eventos_cerca:       'Violação de cerca virtual',
+    relatorio_mensal:    'Relatório mensal',
+  };
+  const NOTIF_TIPOS  = ['alertas_rastreador', 'eventos_cerca', 'relatorio_mensal'];
+  const NOTIF_CANAIS = ['push', 'email', 'whatsapp'];
+
+  async function carregarNotificacoes() {
+    const tbody = document.getElementById('notifTbody');
+    const r = await api('GET', '/client/notificacoes/minha');
+    if (!r || !r.ok) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Não foi possível carregar suas preferências.</td></tr>';
+      return;
+    }
+    const d = await r.json();
+    const prefs = {};
+    (d.preferencias || []).forEach(p => { prefs[p.canal + ':' + p.tipo_evento] = p.habilitado; });
+
+    tbody.innerHTML = NOTIF_TIPOS.map(tipo => `
+      <tr>
+        <td style="font-weight:500">${esc(NOTIF_TIPO_LABEL[tipo] || tipo)}</td>
+        ${NOTIF_CANAIS.map(canal => `
+          <td style="text-align:center">
+            <input type="checkbox" ${prefs[canal + ':' + tipo] ? 'checked' : ''} ${canal === 'whatsapp' ? 'disabled title="Canal ainda não disponível"' : ''}
+              onchange="atualizarPref('${canal}','${tipo}',this.checked)">
+          </td>`).join('')}
+      </tr>`).join('');
+  }
+
+  async function atualizarPref(canal, tipo_evento, habilitado) {
+    const r = await api('PUT', '/client/notificacoes/minha', { canal, tipo_evento, habilitado });
+    if (!r || !r.ok) { toast('Erro ao salvar preferência.'); carregarNotificacoes(); return; }
+    toast('Preferência salva.');
+  }
+
+  function renderUsrs() {
+    const tbody = document.getElementById('contaUsrTbody');
+    if (!_usrDados.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text2)">Nenhum usuário</td></tr>'; return; }
+    tbody.innerHTML = _usrDados.map(u => `<tr>
+      <td style="font-weight:500">${esc(u.nome)}${u.is_owner ? ' <span style="font-size:.7rem;color:var(--text2);font-weight:400">(owner)</span>' : ''}</td>
+      <td style="font-size:.82rem;color:var(--text2);font-family:monospace">${esc(u.login)}</td>
+      <td><span class="badge ${u.ativo?'badge-active':'badge-inactive'}">${u.ativo?'Ativo':'Inativo'}</span></td>
+      <td><div style="display:flex;gap:6px;white-space:nowrap">
+        <button class="btn btn-secondary btn-sm" onclick="abrirEditarUsr(${u.id})"><i class="bi bi-pencil"></i> Editar</button>
+        ${!u.is_owner ? `<button class="btn btn-sm" style="color:var(--red);border-color:var(--red)" onclick="confirmarExcluirUsr(${u.id},'${esc(u.nome)}')"><i class="bi bi-trash"></i> Excluir</button>` : ''}
+      </div></td>
+    </tr>`).join('');
+  }
+
+  async function confirmarExcluirUsr(id, nome) {
+    if (!confirm('Excluir o usuário "' + nome + '"?\nEsta ação não pode ser desfeita.')) return;
+    const r = await api('DELETE', '/client/usuarios/' + id);
+    if (!r) return;
+    if (!r.ok) { const d = await r.json().catch(()=>({})); toast(d.detail || 'Erro ao excluir.'); return; }
+    toast('Usuário excluído.');
+    _usrDados = [];
+    carregarConta();
+  }
+
+  function abrirNovoUsr() {
+    const naoOwners = _usrDados.filter(u => !u.is_owner);
+    if (naoOwners.length >= MAX_USR) { toast('Limite de ' + MAX_USR + ' usuários atingido.'); return; }
+    _usrEditId = null;
+    document.getElementById('usrModalTitulo').textContent = 'Novo usuário';
+    document.getElementById('usrNome').value   = '';
+    document.getElementById('usrLogin').value  = '';
+    document.getElementById('usrSenha').value  = '';
+    document.getElementById('usrEmail').value  = '';
+    document.getElementById('usrTel').value    = '';
+    document.getElementById('usrLoginGrp').style.display = '';
+    document.getElementById('usrLogin').disabled = false;
+    document.getElementById('usrSenhaLbl').textContent = 'Senha *';
+    document.getElementById('usrAtivoGrp').style.display = 'none';
+    document.getElementById('usrExcluirBtn').style.display = 'none';
+    abrirUsrModal();
+  }
+
+  function abrirEditarUsr(id) {
+    const u = _usrDados.find(u => u.id === id);
+    if (!u) return;
+    _usrEditId = id;
+    document.getElementById('usrModalTitulo').textContent = 'Editar — ' + u.nome;
+    document.getElementById('usrNome').value   = u.nome;
+    document.getElementById('usrLogin').value  = u.login;
+    document.getElementById('usrSenha').value  = '';
+    document.getElementById('usrEmail').value  = u.email || '';
+    document.getElementById('usrTel').value    = u.telefone || '';
+    document.getElementById('usrLoginGrp').style.display = 'none';
+    document.getElementById('usrSenhaLbl').textContent = 'Nova senha (em branco = manter)';
+    document.getElementById('usrAtivoGrp').style.display = '';
+    document.getElementById('usrAtivo').value  = String(u.ativo);
+    document.getElementById('usrExcluirBtn').style.display = u.is_owner ? 'none' : '';
+    abrirUsrModal();
+  }
+
+  function abrirUsrModal() {
+    const m = document.getElementById('usrModal');
+    m.style.display = 'flex';
+    m.style.alignItems = 'center';
+    m.style.justifyContent = 'center';
+    setTimeout(() => { document.getElementById('usrNome').focus(); }, 100);
+  }
+
+  function fecharUsrModal() {
+    document.getElementById('usrModal').style.display = 'none';
+  }
+
+  async function excluirUsr() {
+    const u = _usrDados.find(u => u.id === _usrEditId);
+    if (!u) return;
+    if (!confirm('Excluir o usuário "' + u.nome + '"?\nEsta ação não pode ser desfeita.')) return;
+    const r = await api('DELETE', '/client/usuarios/' + _usrEditId);
+    if (!r) return;
+    if (!r.ok) { const d = await r.json().catch(()=>({})); toast(d.detail || 'Erro ao excluir.'); return; }
+    fecharUsrModal();
+    toast('Usuário excluído.');
+    _usrDados = [];
+    carregarConta();
+  }
+
+  async function salvarUsr() {
+    const nome  = document.getElementById('usrNome').value.trim();
+    const login = document.getElementById('usrLogin').value.trim();
+    const senha = document.getElementById('usrSenha').value;
+    const email = document.getElementById('usrEmail').value.trim();
+    const tel   = document.getElementById('usrTel').value.trim();
+    const btn   = document.getElementById('usrSalvarBtn');
+
+    if (!nome) { toast('Informe o nome.'); return; }
+    btn.disabled = true; btn.textContent = 'Salvando...';
+
+    let r;
+    if (_usrEditId) {
+      const body = { nome };
+      if (senha) body.senha = senha;
+      if (email !== '') body.email = email || null;
+      if (tel)   body.telefone = tel;
+      body.ativo = document.getElementById('usrAtivo').value === 'true';
+      r = await api('PUT', '/client/usuarios/' + _usrEditId, body);
+    } else {
+      if (!login) { toast('Informe o login.'); btn.disabled=false; btn.textContent='Salvar'; return; }
+      if (!senha) { toast('Informe a senha.'); btn.disabled=false; btn.textContent='Salvar'; return; }
+      r = await api('POST', '/client/usuarios', { nome, login, senha,
+        email: email || undefined, telefone: tel || undefined });
+    }
+
+    btn.disabled = false; btn.textContent = 'Salvar';
+
+    if (!r) return;
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      toast(d.detail || 'Erro ao salvar usuário.');
+      return;
+    }
+    fecharUsrModal();
+    toast('Usuário salvo com sucesso!');
+    _usrDados = [];
+    carregarConta();
+  }
+
+  irPara('dashboard');
+</script>
+</body>
+</html>

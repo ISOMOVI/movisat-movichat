@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Alerta Crítico de Frota — MoviChat</title>
+  <style>
+    body {{ margin:0; padding:0; background:#f4f6f8; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; color:#1a1a2e; }}
+    .wrapper {{ max-width:580px; margin:32px auto; background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 2px 12px rgba(0,0,0,.08); }}
+    .header {{ background:linear-gradient(135deg,#dc2626,#f59e0b); padding:28px 32px; text-align:center; }}
+    .header h1 {{ margin:0; color:#fff; font-size:1.3rem; font-weight:700; }}
+    .header .sub {{ color:rgba(255,255,255,.85); font-size:.85rem; margin-top:4px; }}
+    .body {{ padding:32px; }}
+    .footer {{ padding:20px 32px; background:#f8fafc; border-top:1px solid #e8ecf0; text-align:center; font-size:.75rem; color:#94a3b8; }}
+    .footer a {{ color:#64748b; text-decoration:none; }}
+    .alert-box {{ border:2px solid #dc2626; border-radius:10px; padding:20px; margin-bottom:20px; background:#fff5f5; }}
+    .alert-box .tipo {{ font-size:.75rem; font-weight:700; text-transform:uppercase; color:#dc2626; letter-spacing:.5px; margin-bottom:6px; }}
+    .alert-box .desc {{ font-size:1rem; font-weight:600; color:#1a1a2e; margin:0; }}
+    table.info {{ width:100%; border-collapse:collapse; }}
+    table.info td {{ padding:9px 0; border-bottom:1px solid #f1f5f9; font-size:.9rem; }}
+    table.info td:first-child {{ color:#64748b; width:42%; }}
+    table.info td:last-child  {{ font-weight:600; }}
+    .btn {{ display:inline-block; padding:12px 28px; background:#3b82f6; color:#fff !important; text-decoration:none; border-radius:8px; font-weight:600; font-size:.9rem; margin-top:20px; }}
+    hr {{ border:none; border-top:1px solid #e8ecf0; margin:24px 0; }}
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header">
+    <h1>&#x26A0;&#xFE0F; Alerta Crítico de Frota</h1>
+    <p class="sub">MoviChat — Monitoramento Inteligente</p>
+  </div>
+  <div class="body">
+    <div class="alert-box">
+      <div class="tipo">{tipo_alerta}</div>
+      <p class="desc">{descricao}</p>
+    </div>
+    <table class="info">
+      <tr><td>Veículo</td><td>{veiculo_placa} — {veiculo_apelido}</td></tr>
+      <tr><td>Motorista</td><td>{motorista}</td></tr>
+      <tr><td>Localização</td><td>{local}</td></tr>
+      <tr><td>Horário</td><td>{horario}</td></tr>
+      <tr><td>Empresa</td><td>{empresa}</td></tr>
+    </table>
+    <hr>
+    <p style="font-size:.88rem;color:#475569;margin:0">
+      Acesse o MoviChat para obter mais detalhes e conversar com o assistente sobre este evento.
+    </p>
+    <a href="{url_movichat}" class="btn">Abrir MoviChat</a>
+  </div>
+  <div class="footer">
+    <p>Gerado automaticamente pelo <strong>MoviChat</strong> · <a href="https://movisat.com.br">movisat.com.br</a></p>
+  </div>
+</div>
+</body>
+</html>

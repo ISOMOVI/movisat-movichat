@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <title>Consumo — Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <style>
+    body { background:var(--bg2); font-family:'Inter',system-ui,sans-serif; }
+    .mobile-topbar {
+      display:none; background:linear-gradient(135deg,var(--yellow) 0%,var(--green) 40%,var(--blue) 100%);
+      padding:0 12px; height:var(--header-h); align-items:center;
+      justify-content:space-between; box-shadow:0 2px 8px rgba(0,0,0,.15);
+      position:sticky; top:0; z-index:50;
+    }
+    .mobile-topbar img { height:30px; filter:brightness(0) invert(1); }
+    .client-select { padding:9px 14px; border-radius:8px; border:1.5px solid var(--border); background:var(--bg); color:var(--text); font-size:.88rem; min-height:44px; }
+    .detail-top { display:flex; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+
+    /* Provider breakdown */
+    .provider-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px; margin-bottom:18px; }
+    .provider-card { background:var(--bg2); border-radius:10px; padding:14px 16px; border:1.5px solid var(--border); }
+    .provider-card .pv-label { font-size:.75rem; color:var(--text2); margin-bottom:4px; }
+    .provider-card .pv-queries { font-size:1.5rem; font-weight:700; margin-bottom:2px; }
+    .provider-card .pv-tokens { font-size:.8rem; color:var(--text2); }
+    .provider-card .pv-pct { font-size:.75rem; font-weight:600; margin-top:6px; }
+    .pv-l0  { border-left:4px solid var(--green); }
+    .pv-l1  { border-left:4px solid var(--blue); }
+    .pv-l2a { border-left:4px solid var(--orange); }
+    .pv-l2b { border-left:4px solid var(--red); }
+    .pv-unk { border-left:4px solid var(--border); }
+
+    /* Savings card */
+    .savings-banner { background:linear-gradient(120deg,var(--green-dim) 0%,var(--bg) 100%);
+      border:1.5px solid var(--green); border-radius:10px; padding:14px 18px;
+      display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+    .savings-banner .sb-num { font-size:1.8rem; font-weight:800; color:var(--green); line-height:1; }
+    .savings-banner .sb-label { font-size:.82rem; color:var(--text2); }
+
+    /* Dias table */
+    .dias-scroll { max-height:280px; overflow-y:auto; }
+
+    /* Plan badge */
+    .plan-badge { display:inline-block; padding:2px 10px; border-radius:20px; font-size:.75rem; font-weight:700; }
+    .plan-1 { background:var(--bg3); color:var(--text2); }
+    .plan-2 { background:var(--blue-dim); color:var(--blue); }
+    .plan-3 { background:var(--green-dim); color:var(--green); }
+  </style>
+</head>
+<body>
+
+<div class="mobile-topbar" id="mobileTopbar">
+  <button class="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></button>
+  <img src="/static/img/movisat_logo.png" alt="Movisat">
+</div>
+
+<div class="sidebar-overlay" id="overlay" onclick="closeSidebar()"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><img src="/static/img/movisat_logo.png" alt="Movisat"></div>
+    <nav class="sidebar-nav">
+      <a href="/admin/"><i class="bi bi-house"></i> <span class="nav-lbl">Dashboard</span></a>
+      <a href="/admin/clientes"><i class="bi bi-building"></i> <span class="nav-lbl">Clientes</span></a>
+      <a href="/admin/consumo" class="active"><i class="bi bi-bar-chart-line"></i> <span class="nav-lbl">Consumo</span></a>
+      <a href="/admin/usuarios"><i class="bi bi-person"></i> <span class="nav-lbl">Usu&#225;rios</span></a>
+      <a href="/admin/logs"><i class="bi bi-bug"></i> <span class="nav-lbl">Logs</span> <span class="sidebar-badge" id="badgeErros" style="display:none">0</span></a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="btn btn-secondary" onclick="logout()" style="width:100%"><i class="bi bi-box-arrow-right"></i> Sair</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="page">
+      <h1 class="page-title">Consumo de IA</h1>
+
+      <!-- Metric cards -->
+      <div class="metrics" id="metricsCards">
+        <div class="metric-card"><div class="value" id="mTotal">—</div><div class="label">Total mensagens</div></div>
+        <div class="metric-card"><div class="value" id="mTokens">—</div><div class="label">Tokens consumidos</div></div>
+        <div class="metric-card"><div class="value" id="mClientes">—</div><div class="label">Clientes ativos</div></div>
+      </div>
+
+      <!-- Limite de uso global (2026-07-15) -->
+      <div class="card" id="limiteCard" style="margin-bottom:20px">
+        <h3 style="font-size:.95rem;margin:0 0 12px">Limite de uso (todos os clientes somados)</h3>
+        <div class="provider-grid">
+          <div class="provider-card" id="limiteHojeCard">
+            <div class="pv-label">Hoje</div>
+            <div class="pv-queries" id="limiteHojeVal">—</div>
+            <div class="pv-tokens" id="limiteHojeDetalhe">—</div>
+          </div>
+          <div class="provider-card" id="limiteMesCard">
+            <div class="pv-label">Mês corrente</div>
+            <div class="pv-queries" id="limiteMesVal">—</div>
+            <div class="pv-tokens" id="limiteMesDetalhe">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table: clients overview -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+        <select id="sortConsumo" onchange="init()" style="padding:9px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-size:.85rem;min-height:44px">
+          <option value="mensagens-desc">↓ Mais mensagens</option>
+          <option value="mensagens-asc">↑ Menos mensagens</option>
+          <option value="tokens-desc">↓ Mais tokens</option>
+          <option value="tokens-asc">↑ Menos tokens</option>
+        </select>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;margin-bottom:20px">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Mensagens</th>
+                <th>Tokens</th>
+                <th style="text-align:center">Detalhar</th>
+              </tr>
+            </thead>
+            <tbody id="tbConsumo">
+              <tr><td colspan="4" style="text-align:center;color:var(--text2);padding:24px">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Detail: IA provider breakdown -->
+      <div class="card" id="detalheCard" style="display:none">
+        <div class="detail-top">
+          <h3 style="font-size:.95rem;margin:0" id="detalheTitle">Detalhamento IA</h3>
+          <select class="client-select" id="clientSelect" onchange="carregarDetalhe(this.value)">
+            <option value="">Selecione um cliente</option>
+          </select>
+          <select class="client-select" id="periodoSelect" onchange="carregarDetalhe(document.getElementById('clientSelect').value)" style="max-width:140px">
+            <option value="7">7 dias</option>
+            <option value="30" selected>30 dias</option>
+            <option value="90">90 dias</option>
+          </select>
+        </div>
+
+        <!-- Provider cards grid -->
+        <div class="provider-grid" id="providerGrid">
+          <p style="color:var(--text2);font-size:.85rem">Selecione um cliente acima.</p>
+        </div>
+
+        <!-- Function/catalog table -->
+        <div id="funcoesSection" style="display:none;margin-bottom:20px">
+          <h4 style="font-size:.82rem;color:var(--text2);margin:0 0 10px">Por função do catálogo (o que o cliente mais pergunta)</h4>
+          <div class="dias-scroll">
+            <table class="table" style="font-size:.82rem">
+              <thead>
+                <tr>
+                  <th>Função</th>
+                  <th style="text-align:right">Queries</th>
+                  <th style="text-align:right">%</th>
+                  <th style="text-align:right">Tokens</th>
+                </tr>
+              </thead>
+              <tbody id="tbFuncoes"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Daily table -->
+        <div id="diasSection" style="display:none">
+          <h4 style="font-size:.82rem;color:var(--text2);margin:0 0 10px">Por dia (últimos registros)</h4>
+          <div class="dias-scroll">
+            <table class="table" style="font-size:.82rem">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th style="text-align:right">Queries</th>
+                  <th style="text-align:right">Tokens</th>
+                </tr>
+              </thead>
+              <tbody id="tbDias"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="/static/js/app.js?v=4"></script>
+<script>
+if (!getToken() || getTipo() !== 'admin') window.location.href = '/';
+const mq = window.matchMedia('(max-width: 768px)');
+function checkMq() { document.getElementById('mobileTopbar').style.display = mq.matches ? 'flex' : 'none'; }
+mq.addEventListener('change', checkMq); checkMq();
+function toggleSidebar() { toggleSidebarGlobal(); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('open'); }
+document.documentElement.setAttribute('data-theme', 'light');
+
+// Achado na auditoria de 2026-07-15 — faltava aqui, mesmo padrão já usado em
+// clientes.html/index.html.
+function escapeHtml(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// ── Provider metadata ─────────────────────────────────────────────────────────
+// Atualizado 2026-07-15 — pipeline único DeepSeek substituiu a cascata
+// L0/L1/L2a/L2b. Valores possíveis de provider_usado agora: deepseek-function
+// (atalho instantâneo, 0 SQL extra), deepseek-sql (ferramenta + SQL +
+// formatação), deepseek (resposta livre, sem ferramenta). Rótulos antigos
+// (db-direct/groq-sql) ficam mapeados só pra não sumir dado histórico
+// anterior à migração.
+const PROV = {
+  'deepseek-function':  { label:'Atalho — resolver instantâneo',        cls:'pv-l0',  tokens_avg: 0 },
+  'deepseek-sql':       { label:'Ferramenta SQL + formatação',          cls:'pv-l1',  tokens_avg: 12000 },
+  'deepseek':           { label:'Resposta livre (sem ferramenta)',      cls:'pv-l2b', tokens_avg: 8000 },
+  'db-direct':          { label:'L0 — Banco direto (histórico)',        cls:'pv-l0',  tokens_avg: 0 },
+  'groq-sql':           { label:'L1 — Groq + SQL (histórico)',          cls:'pv-l1',  tokens_avg: 400 },
+  'deepseek-groq':      { label:'DeepSeek + Groq (histórico)',          cls:'pv-l1',  tokens_avg: 4000 },
+  'groq':               { label:'Groq livre (histórico)',               cls:'pv-l2b', tokens_avg: 4500 },
+  'desconhecido':       { label:'Desconhecido',                         cls:'pv-unk', tokens_avg: 0 },
+};
+const PLANOS = { 1:'Plano 1', 2:'Plano 2', 3:'Plano 3' };
+
+// ── Clientes list ─────────────────────────────────────────────────────────────
+let _listaClientes = [];
+
+async function init() {
+  const sv = document.getElementById('sortConsumo').value.split('-');
+  const res = await api('GET', `/admin/consumo?order=${sv[0]}&direcao=${sv[1]}`);
+  if (!res || !res.ok) return;
+  const lista = await res.json();
+  _listaClientes = lista;
+
+  document.getElementById('mTotal').textContent   = lista.reduce((s,c)=>s+c.mensagens,0).toLocaleString('pt-BR');
+  document.getElementById('mTokens').textContent  = lista.reduce((s,c)=>s+c.tokens,0).toLocaleString('pt-BR');
+  document.getElementById('mClientes').textContent = lista.length;
+
+  const tb  = document.getElementById('tbConsumo');
+  const sel = document.getElementById('clientSelect');
+  sel.innerHTML = '<option value="">Selecione</option>';
+
+  if (!lista.length) {
+    tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text2);padding:24px">Sem dados</td></tr>';
+    return;
+  }
+
+  tb.innerHTML = lista.map(c => `
+    <tr>
+      <td><strong>${escapeHtml(c.nome)}</strong></td>
+      <td>${c.mensagens.toLocaleString('pt-BR')}</td>
+      <td>${c.tokens.toLocaleString('pt-BR')}</td>
+      <td style="text-align:center">
+        <button class="btn btn-secondary btn-sm" onclick="abrirDetalhe(${c.client_id})">Ver IA</button>
+      </td>
+    </tr>`).join('');
+
+  lista.forEach(c => {
+    const o = document.createElement('option');
+    o.value = c.client_id;
+    o.textContent = c.nome;
+    sel.appendChild(o);
+  });
+}
+
+// ── Detail: provider breakdown ────────────────────────────────────────────────
+// Achado na auditoria de 2026-07-15: antes recebia o nome do cliente direto
+// no onclick inline (`onclick="abrirDetalhe(id, 'Nome')"`) -- além de XSS
+// (nome com aspas simples quebrava o atributo e injetava JS), um nome de
+// cliente com apóstrofo comum (ex: "O'Brien") já quebrava o botão sozinho.
+// carregarDetalhe() já busca o nome de _listaClientes por id, então nem
+// precisa vir por parâmetro -- só passar o id, sempre seguro (é number).
+function abrirDetalhe(id) {
+  document.getElementById('detalheCard').style.display = '';
+  document.getElementById('clientSelect').value = id;
+  document.getElementById('detalheTitle').textContent = 'Carregando...';
+  carregarDetalhe(id);
+  document.getElementById('detalheCard').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+async function carregarDetalhe(id) {
+  if (!id) return;
+  document.getElementById('clientSelect').value = id;
+  const dias = document.getElementById('periodoSelect').value;
+  const res  = await api('GET', `/admin/consumo-ia/${id}?dias=${dias}`);
+  if (!res || !res.ok) return;
+  const d = await res.json();
+
+  const plano   = d.cliente.plano_llm || 2;
+  const ppLabel = PLANOS[plano] || `Plano ${plano}`;
+
+  // Update title with plan badge
+  const c = _listaClientes.find(x => x.client_id == id);
+  const nome = c ? c.nome : d.cliente.nome || `Cliente ${id}`;
+  document.getElementById('detalheTitle').innerHTML =
+    `Detalhamento IA — ${escapeHtml(nome)} <span class="plan-badge plan-${escapeHtml(plano)}">${escapeHtml(ppLabel)}</span>`;
+
+  // ── Provider cards ──
+  const pp      = d.por_provider || {};
+  const total_q = d.totais.queries || 1;
+  const PROV_ORDER = ['deepseek-function','deepseek-sql','deepseek','db-direct','groq-sql','deepseek-groq','groq','desconhecido'];
+  const grid = document.getElementById('providerGrid');
+
+  if (!Object.keys(pp).length) {
+    grid.innerHTML = '<p style="color:var(--text2);font-size:.85rem">Sem dados no período selecionado.</p>';
+    document.getElementById('diasSection').style.display = 'none';
+    document.getElementById('funcoesSection').style.display = 'none';
+    return;
+  }
+
+  grid.innerHTML = PROV_ORDER
+    .filter(k => pp[k])
+    .map(k => {
+      const m   = PROV[k] || PROV['desconhecido'];
+      const qs  = pp[k].queries;
+      const tok = pp[k].tokens;
+      const pct = Math.round(qs / total_q * 100);
+      return `
+        <div class="provider-card ${m.cls}">
+          <div class="pv-label">${m.label}</div>
+          <div class="pv-queries">${qs.toLocaleString('pt-BR')}</div>
+          <div class="pv-tokens">${tok.toLocaleString('pt-BR')} tokens</div>
+          <div class="pv-pct" style="color:${pctColor(k)}">${pct}% das queries</div>
+        </div>`;
+    }).join('');
+
+  // ── Per-function table (o que o cliente mais pergunta) ──
+  const funcoes_arr = d.por_funcao || [];
+  if (funcoes_arr.length) {
+    document.getElementById('funcoesSection').style.display = '';
+    document.getElementById('tbFuncoes').innerHTML = funcoes_arr.map(r => {
+      const pct = Math.round(r.queries / total_q * 100);
+      const label = r.funcao === 'sem_ferramenta'
+        ? 'Resposta direta (sem ferramenta)'
+        : r.funcao.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+      return `
+        <tr>
+          <td>${escapeHtml(label)}</td>
+          <td style="text-align:right">${r.queries.toLocaleString('pt-BR')}</td>
+          <td style="text-align:right">${pct}%</td>
+          <td style="text-align:right">${r.tokens.toLocaleString('pt-BR')}</td>
+        </tr>`;
+    }).join('');
+  } else {
+    document.getElementById('funcoesSection').style.display = 'none';
+  }
+
+  // ── Per-day table ──
+  const dias_arr = d.por_dia || [];
+  if (dias_arr.length) {
+    document.getElementById('diasSection').style.display = '';
+    document.getElementById('tbDias').innerHTML = dias_arr.slice(0,14).map(r => `
+      <tr>
+        <td>${r.data}</td>
+        <td style="text-align:right">${r.queries.toLocaleString('pt-BR')}</td>
+        <td style="text-align:right">${r.tokens.toLocaleString('pt-BR')}</td>
+      </tr>`).join('');
+  } else {
+    document.getElementById('diasSection').style.display = 'none';
+  }
+}
+
+function pctColor(provider) {
+  const map = {
+    'deepseek-function':'var(--green)', 'deepseek-sql':'var(--blue)', 'deepseek':'var(--red)',
+    'db-direct':'var(--green)', 'groq-sql':'var(--blue)', 'deepseek-groq':'var(--blue)', 'groq':'var(--red)',
+  };
+  return map[provider] || 'var(--text2)';
+}
+
+// ── Limite de uso global (2026-07-15) ──────────────────────────────────────────
+function limiteCor(pct) {
+  if (pct >= 100) return 'var(--red)';
+  if (pct >= 70)  return 'var(--orange)';
+  return 'var(--green)';
+}
+
+async function carregarLimite() {
+  const res = await api('GET', '/admin/consumo/limite');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+
+  const hoje = d.hoje, mes = d.mes;
+  document.getElementById('limiteHojeVal').textContent = `${hoje.pct}%`;
+  document.getElementById('limiteHojeVal').style.color = limiteCor(hoje.pct);
+  document.getElementById('limiteHojeDetalhe').textContent =
+    `${hoje.tokens.toLocaleString('pt-BR')} de ${hoje.limite.toLocaleString('pt-BR')} tokens`;
+  document.getElementById('limiteHojeCard').style.borderLeft = `4px solid ${limiteCor(hoje.pct)}`;
+
+  document.getElementById('limiteMesVal').textContent = `${mes.pct}%`;
+  document.getElementById('limiteMesVal').style.color = limiteCor(mes.pct);
+  document.getElementById('limiteMesDetalhe').textContent =
+    `${mes.tokens.toLocaleString('pt-BR')} de ${mes.limite.toLocaleString('pt-BR')} tokens`;
+  document.getElementById('limiteMesCard').style.borderLeft = `4px solid ${limiteCor(mes.pct)}`;
+}
+
+// ── Badges ────────────────────────────────────────────────────────────────────
+async function carregarBadges() {
+  const res = await api('GET', '/admin/badges');
+  if (!res || !res.ok) return;
+  const d = await res.json();
+  const bErr = document.getElementById('badgeErros');
+  if (bErr) { if (d.erros_weso > 0) { bErr.textContent = d.erros_weso; bErr.style.display = 'inline'; } else bErr.style.display = 'none'; }
+}
+
+init();
+carregarBadges();
+carregarLimite();
+</script>
+</body>
+</html>
