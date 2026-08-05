@@ -18,7 +18,6 @@
 | DB | `ia_agente_movichat` / user `ia_movichat` / senha **[ler do .env: DATABASE_URL]** |
 | Venv | `/home/claude/IA_agente_Movichat/venv/` |
 | Supervisor | `ia-agente-movichat` (autostart=true, autorestart=true) |
-| DeepSeek Key | `sk-0c67051b2ff74c6790d6b13fe792b47d` |
 | Modelo DeepSeek | `deepseek-chat` |
 | WESO Base URL | `http://apirota.wesotecnologia.com.br` |
 
