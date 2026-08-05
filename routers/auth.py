@@ -1,7 +1,7 @@
 import hmac
 import logging
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, HTTPAuthorizationCredentials
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from jose import jwt, JWTError
 from passlib.context import CryptContext
 
+import ratelimit
 from database import get_db
 from models.client import Client
 from models.admin_user import AdminUser
@@ -98,34 +99,68 @@ async def get_current_client_user(
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(body: LoginInput, db: AsyncSession = Depends(get_db)):
+async def login(body: LoginInput, request: Request, db: AsyncSession = Depends(get_db)):
+    """🚨 Duas correções em 2026-08-05, de uma auditoria dos quatro painéis.
+
+    1. LIMITE DE TENTATIVAS. Não havia nenhum: força bruta ilimitada numa
+       rota pública. Roda ANTES do bcrypt, senão a própria verificação vira o
+       custo do ataque e sai de graça para o atacante.
+
+    2. MENSAGEM ÚNICA. A rota respondia "Senha incorreta" para conta que
+       existe e "Usuário não encontrado" para conta que não existe -- ou
+       seja, entregava a lista de logins válidos a quem perguntasse. O mesmo
+       valia para "desativado" e "empresa inativa". Agora toda falha de
+       autenticação sai igual; o motivo real vai para o log, não para a tela.
+    """
+    chave = ratelimit.chave_de(ratelimit.ip_do_cliente(request), body.login)
+
+    resta = ratelimit.bloqueado_por(chave)
+    if resta:
+        logger.warning("login bloqueado por tentativas: %s (%ss restantes)", chave, resta)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Muitas tentativas. Tente de novo em {resta // 60 + 1} min.",
+        )
+
+    def recusar(motivo: str):
+        """Falha de autenticação: mesma resposta, sempre. O motivo fica no log."""
+        ratelimit.registrar_falha(chave)
+        logger.info("login recusado (%s): login=%r", motivo, body.login)
+        return HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Login ou senha inválidos.",
+        )
+
     # Tenta login admin
     result_adm = await db.execute(select(AdminUser).where(AdminUser.login == body.login))
     admin_user = result_adm.scalar_one_or_none()
     if admin_user:
         if not admin_user.ativo:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuário administrador desativado")
+            raise recusar("admin desativado")
         if pwd_ctx.verify(body.senha, admin_user.senha_hash):
+            ratelimit.registrar_sucesso(chave)
             token = criar_token({"tipo": "admin", "login": admin_user.login, "admin_id": admin_user.id})
             return TokenResponse(access_token=token, tipo="admin", nome=admin_user.nome)
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Senha incorreta")
+        raise recusar("senha de admin")
 
     if body.login == settings.admin_login:
         if hmac.compare_digest(body.senha, settings.admin_senha):
+            ratelimit.registrar_sucesso(chave)
             token = criar_token({"tipo": "admin", "login": body.login})
             return TokenResponse(access_token=token, tipo="admin", nome="Administrador")
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Senha incorreta")
+        raise recusar("senha do admin do .env")
 
     # Tenta login como usuário de empresa (client_users)
     result_cu = await db.execute(select(ClientUser).where(ClientUser.login == body.login))
     cu = result_cu.scalar_one_or_none()
     if cu:
         if not cu.ativo:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuário desativado. Contate o administrador.")
+            raise recusar("usuario de empresa desativado")
         if pwd_ctx.verify(body.senha, cu.senha_hash):
             empresa = await db.get(Client, cu.client_id)
             if not empresa or not empresa.ativo:
-                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Empresa inativa. Contate o suporte.")
+                raise recusar("empresa inativa")
+            ratelimit.registrar_sucesso(chave)
             cu.ultimo_login = datetime.now()  # BRT: Postgres/SO desta VPS estao em America/Sao_Paulo (bug corrigido 2026-07-14 -- era .utcnow(), 3h adiantado na exibicao)
             await db.commit()
             token = criar_token({
@@ -140,9 +175,12 @@ async def login(body: LoginInput, db: AsyncSession = Depends(get_db)):
                 access_token=token, tipo="client", nome=cu.nome,
                 deve_trocar_senha=cu.deve_trocar_senha,
             )
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Senha incorreta")
+        raise recusar("senha de usuario de empresa")
 
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuário não encontrado")
+    # 🚨 Mesma resposta de todas as outras falhas. Antes esta linha dizia
+    # "Usuário não encontrado", o que transformava a rota num verificador de
+    # logins válidos para qualquer um.
+    raise recusar("login inexistente")
 
 
 @router.post("/esqueci-senha")

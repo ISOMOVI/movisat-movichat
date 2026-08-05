@@ -26,15 +26,29 @@
     }
     .login-wrap {
       width: 100%;
-      max-width: 380px;
+      /* 380 -> 420: os campos ficaram maiores, a caixa acompanha */
+      max-width: 420px;
     }
     .login-logo {
       text-align: center;
-      margin-bottom: 24px;
+      margin-bottom: 30px;
     }
+    /* Logo maior, a pedido (era 52px). Igual nos quatro paineis. */
     .login-logo img {
-      height: 52px;
-      max-width: 200px;
+      height: 76px;
+      max-width: 100%;
+      object-fit: contain;
+    }
+    /* 🚨 16px e 44px nao sao estetica: abaixo de 16px o iOS da zoom sozinho
+       ao focar o campo, e 44px e o alvo de toque minimo. No login os campos
+       vao a 48px, a pedido. */
+    .login-wrap .form-control { min-height: 48px; padding: 13px 14px; }
+    .login-wrap .form-group label { font-size: .9rem; }
+    .login-wrap #btnLogin { min-height: 48px; font-size: 1rem; }
+    .login-forgot {
+      width: 100%; margin-top: 12px;
+      background: transparent; border-color: transparent;
+      color: var(--text2); font-size: .82rem;
     }
     .login-sub {
       text-align: center;
@@ -61,9 +75,9 @@
       background: #fde8e8;
       border-radius: 8px;
     }
-    @media (max-height: 600px) {
-      .login-logo { margin-bottom: 12px; }
-      .login-logo img { height: 36px; }
+    @media (max-height: 640px) {
+      .login-logo { margin-bottom: 14px; }
+      .login-logo img { height: 46px; }
       .card { padding: 20px 16px; }
       .card h2 { margin-bottom: 14px; }
       .form-group { margin-bottom: 10px; }
@@ -107,6 +121,16 @@
         <button class="btn btn-primary" style="width:100%;margin-top:12px;justify-content:center"
           type="submit" id="btnLogin">
           Entrar
+        </button>
+
+        <!--
+          Sem rota de proposito: a recuperacao de senha existe no backend
+          (/esqueci-senha) mas a tela ainda nao. Botao desabilitado com o
+          motivo a vista e honesto; link que nao faz nada e o contrario.
+        -->
+        <button class="btn login-forgot" type="button" disabled
+          title="Tela de recuperação ainda não disponível">
+          Esqueci minha senha
         </button>
       </form>
     </div>
