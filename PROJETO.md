@@ -1,5 +1,32 @@
 # MoviChat — Documento de Execução e Validação
 
+> 🅿️ **PROJETO PAUSADO EM 2026-08-06. RETORNO PREVISTO APÓS 15/08/2026**
+> — ou antes, se o usuário chamar.
+>
+> Decisão do usuário: **foco total no MoviZap**, que é o que precisa sair.
+> Nada aqui foi apagado ou descontinuado. Esta doc segue valendo como estava.
+>
+> **O que fica congelado, e volta exatamente assim:**
+>
+> | Pendência | Gravidade |
+> |---|---|
+> | Compara a senha do admin do `.env` **sem hash** | 🔴 segurança |
+> | **Zero teste em 8.816 linhas** | 🔴 e é a peça mais reaproveitada pelo MoviZap |
+> | `motorista_veiculo` responde sobre "agora" quando a pergunta é "ontem" | 🟠 resposta errada com cara de certa |
+> | Lixo `<｜｜DSML｜｜tool_calls>` no banco (~1%) | 🟡 |
+>
+> ⚠️ **Pausar o MoviChat NÃO pausa o `services/llm/`.** Essas 706 linhas
+> (gateway + deepseek/groq + tool-calling) vão ser herdadas pelo MoviZap no
+> passo 8 da sequência de 06/08. O que for para lá **nasce com teste** — é a
+> mitigação escrita no escopo da Fase 1 do MoviZap.
+>
+> 🔑 **A chave DeepSeek continua exposta no GitHub** (commit `2e2e877`).
+> Pausar o projeto não pausa a exposição, e a rotação segue pendente.
+>
+> Sequência e estado ao vivo: `Proximos_Passos.md` (MIOLO).
+
+---
+
 > **Orientação auto-dialética:** após cada etapa, validar.
 > Sucesso → avançar. Gap ou erro → retrabalhar até aprovação. Nunca pular etapa.
 > Este documento é vivo: atualizar status e observações a cada ciclo.
