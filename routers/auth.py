@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, HTTPAuthorizationCredentials
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import func, select
 from pydantic import BaseModel
 from jose import jwt, JWTError
 from passlib.context import CryptContext
@@ -112,7 +112,22 @@ async def login(body: LoginInput, request: Request, db: AsyncSession = Depends(g
        valia para "desativado" e "empresa inativa". Agora toda falha de
        autenticação sai igual; o motivo real vai para o log, não para a tela.
     """
-    chave = ratelimit.chave_de(ratelimit.ip_do_cliente(request), body.login)
+    # 🚨 CORRIGIDO EM 07/08. As três buscas abaixo comparavam o login EXATO.
+    # Digitar `Xomv` em vez de `xomv` devolvia 401 SEM NEM CHEGAR NO BCRYPT, e
+    # a mensagem única -- que existe por um bom motivo -- tornava impossível
+    # desconfiar. Depois de 5 tentativas, 5 minutos de bloqueio, com cliente do
+    # outro lado e ninguém para diagnosticar.
+    #
+    # Aconteceu de verdade no FPSL em 07/08, com o dono do sistema. O que
+    # atrasou o diagnóstico: o `ratelimit.chave_de` já usava `casefold`, então
+    # o LOG registrava o login em minúsculo mesmo quando o digitado era outro
+    # -- e a evidência apontava para o lado errado.
+    #
+    # Login é identificador de pessoa, não segredo: quem protege é a senha.
+    # Os 4 painéis agora concordam nisto.
+    login_procurado = (body.login or "").strip()
+
+    chave = ratelimit.chave_de(ratelimit.ip_do_cliente(request), login_procurado)
 
     resta = ratelimit.bloqueado_por(chave)
     if resta:
@@ -132,7 +147,8 @@ async def login(body: LoginInput, request: Request, db: AsyncSession = Depends(g
         )
 
     # Tenta login admin
-    result_adm = await db.execute(select(AdminUser).where(AdminUser.login == body.login))
+    result_adm = await db.execute(
+        select(AdminUser).where(func.lower(AdminUser.login) == login_procurado.lower()))
     admin_user = result_adm.scalar_one_or_none()
     if admin_user:
         if not admin_user.ativo:
@@ -143,7 +159,7 @@ async def login(body: LoginInput, request: Request, db: AsyncSession = Depends(g
             return TokenResponse(access_token=token, tipo="admin", nome=admin_user.nome)
         raise recusar("senha de admin")
 
-    if body.login == settings.admin_login:
+    if login_procurado.casefold() == (settings.admin_login or "").casefold():
         if hmac.compare_digest(body.senha, settings.admin_senha):
             ratelimit.registrar_sucesso(chave)
             token = criar_token({"tipo": "admin", "login": body.login})
@@ -151,7 +167,8 @@ async def login(body: LoginInput, request: Request, db: AsyncSession = Depends(g
         raise recusar("senha do admin do .env")
 
     # Tenta login como usuário de empresa (client_users)
-    result_cu = await db.execute(select(ClientUser).where(ClientUser.login == body.login))
+    result_cu = await db.execute(
+        select(ClientUser).where(func.lower(ClientUser.login) == login_procurado.lower()))
     cu = result_cu.scalar_one_or_none()
     if cu:
         if not cu.ativo:
