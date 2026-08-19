@@ -188,7 +188,9 @@ Operadores acessam /painel → dashboard, veículos, eventos, relatórios, chat
 | 6 | Damasco Penna | não | 17 | damascopenna | inativo no DB |
 | 7 | REMOVERDE | sim | 0 | removerde | sem WESO key — aguardando credencial |
 
-> Senhas não documentadas aqui por segurança. Senha provisória segue regra `PrimeiraPalavra.DDMMYY`.
+> Senhas não documentadas aqui por segurança. Senha provisória segue regra
+> `primeirapalavra.DDMMYY`, **sempre em minúscula** desde 18/08 (antes copiava
+> a caixa do nome cadastrado). Ver `Guia_Novos_Sub.md`.
 > Para resetar, usar `PUT /api/admin/clientes/{id}/usuarios/{uid}` com novo `senha`.
 
 ---
@@ -340,14 +342,15 @@ ssh vps "wc -l ~/IA_agente_Movichat/routers/arquivo.py"
 | # | Item | Status |
 |---|------|--------|
 | M1 | Onboarding em 1 chamada | ✅ Fechado — `POST /admin/clientes?batch=true` já faz tudo |
-| E4 | Email diário de resumo (`/api/chat/resumo-email`) | Aguarda `MAILER_API_KEY` (ok ficar parado, confirmado com usuário) |
+| E4 | Email diário de resumo (`/api/chat/resumo-email`) | 🚫 **Encerrado 18/08 por decisão do usuário** — *"ignore demandas de e-mail, ele não dispara nada ainda"*. Não reabrir |
 | 12 | HTTPS + Certbot | ✅ Fechado — `https://movichat.movisat.com.br` ativo desde 2026-07-02 |
-| 31 | Cercas virtuais | ✅ Modal de criação (endereço+raio) e aba Notificações fechados 2026-07-15, testados ponta a ponta. Só falta o mapa (desenho visual da cerca) — pendência formal 20/07 |
-| 33 | `idCartao` em positions — validação/documentação | Baixa prioridade |
+| 31 | Cercas virtuais | ⏳ **PENDENTE, reconfirmado em 18/08.** Modal de criação (endereço+raio) e aba Notificações fechados em 2026-07-15 e testados ponta a ponta. **Falta o mapa** — o desenho visual da cerca. O botão existe no `painel.html`, desabilitado |
+| 33 | `idCartao` em positions — validação/documentação | ✅ **Fechado — conferido em 18/08, já estava pronto.** Conversão `try/int()` com fallback `None` em `services/sync_service.py:405-409`; documentado no `Guia_API_WESO.md` em três lugares (tabela de campos, nota de comportamento e armadilha W3). O item seguia aberto sem ter mais o que fazer |
 | 34 | Alertas push (Web Push) | Pendente — sem direcionamento ainda |
 | 38 | Limite diário/mensal de uso DeepSeek (toast informativo, 1.100.000/dia e 33.000.000/mês) | ✅ Fechado 2026-07-15 — `admin.py` + `admin/index.html`/`consumo.html` |
 | 39 | Medidor de consumo por item do catálogo (dashboard usando `chat_sessions.funcao_usada`) | ✅ Fechado 2026-07-15 — seção "Por função do catálogo" em `admin/consumo.html`, testada ponta a ponta com mensagem real (bateria_baixa_frota persistiu e apareceu no dashboard) |
-| 40 | Rotina semanal de snapshots/sugestão de relatório a partir do que o cliente mais pergunta | Ideia futura, depende do item 39 primeiro |
+| 40 | Rotina semanal de snapshots/sugestão de relatório a partir do que o cliente mais pergunta | ⏳ **PENDENTE, reconfirmado em 18/08.** O item 39, de que dependia, está fechado desde 15/07 — não há mais bloqueio técnico |
+| 41 | **Interior Litoral (client_id 9)** — Sub criado em 18/08, status `PENDENTE` | ⏳ **Aguarda a chave WESO do cliente.** Ativar com `scripts/ativar_interiorlitoral.py`, que valida a chave contra a WESO **antes** de gravar. Cadastro já completo com os dados da WESO (cliente 9950) |
 
 ---
 
@@ -360,7 +363,7 @@ Ver **[Guia_API_WESO.md](Guia_API_WESO.md)** para documentação completa dos do
 ## Armadilhas conhecidas
 
 - **`clients.senha_hash` não usada**: coluna existe mas nullable/vazia — auth usa `client_users.senha_hash`. Para trocar senha de owner: `PUT /api/admin/clientes/{id}/usuarios/{owner_id}`.
-- **`POST /admin/clientes` auto-cria owner**: criar cliente também cria `ClientUser` owner com `is_owner=True` e senha provisória `PrimeiraPalavra.DDMMYY`. Resposta inclui `owner_senha_provisoria`.
+- **`POST /admin/clientes` auto-cria owner**: criar cliente também cria `ClientUser` owner com `is_owner=True` e senha provisória `primeirapalavra.DDMMYY` (minúscula desde 18/08). Resposta inclui `owner_senha_provisoria`.
 - **Scheduler timezone**: APScheduler usa **BRT (UTC-3)**, não UTC. `hour=0` = meia-noite BRT.
 - **Senha com `$` no psql**: bcrypt hash começa com `$2b$` — usar Python+passlib via stdin ou API.
 - **asyncpg + hash bcrypt**: asyncpg interpreta `$2` como placeholder — usar psql direto para INSERTs de senha.

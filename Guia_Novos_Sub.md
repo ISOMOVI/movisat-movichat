@@ -9,9 +9,40 @@
 Você vai precisar de:
 - [ ] Nome da empresa (razão social ou nome de uso)
 - [ ] Login único para a empresa (sem espaços, minúsculo — ex: `damasco`, `xyzlogistica`)
-- [ ] WESO KEY da empresa (obtida no painel WESO da empresa)
+- [ ] WESO KEY da empresa — **opcional neste momento**, ver abaixo
 - [ ] Contato do responsável (nome, e-mail, telefone) — opcional mas recomendado
 - [ ] CNPJ — opcional
+
+> 💡 **Os dados da empresa você não precisa pedir.** Eles já estão na WESO:
+> `GET /Clientes/Consultar?cnpjcpf=<CNPJ>` devolve razão social, contato,
+> telefone, endereço, situação e plano.
+> 🚨 **A busca por NOME não existe.** Os parâmetros `nome`/`razaosocial` são
+> aceitos e **ignorados** — devolvem a base inteira, sem erro. Quem confiar no
+> filtro pega a empresa errada. Filtram de verdade só `cnpjcpf` e `cliente_id`;
+> por nome, traga a lista toda e procure nela.
+
+---
+
+## 🚨 A WESO KEY ainda não chegou?
+
+**Crie o Sub assim mesmo, ATIVO, e sem a chave.** Não crie inativo.
+
+O Sub aparece no painel do Matriz com status **PENDENTE** — que é exatamente o
+estado "criado, aguardando chave" — e você já pode validar o login e o painel
+do cliente antes de a chave existir.
+
+⚠️ **Nunca criar com `ativo=false`.** O login checa a empresa
+(`routers/auth.py`) e recusa quem pertence a Sub inativo — com a **mesma
+mensagem de senha errada**, porque a rota não entrega quais logins existem. O
+resultado é senha correta batendo em 401 e ninguém entendendo por quê.
+Aconteceu em 18/08, com o Interior Litoral.
+
+**Nada sincroniza sem a chave, mesmo com o Sub ativo:** todo job de sync
+seleciona `ativo = true AND weso_key IS NOT NULL` (`services/sync_service.py`).
+O que trava a sincronização é a ausência da chave, não o `ativo`.
+
+Quando a chave chegar: gravar a chave no cadastro do Sub. Ele entra sozinho no
+ciclo de sync, sem nenhuma outra configuração.
 
 ---
 
@@ -32,7 +63,7 @@ Após salvar, um modal exibirá as credenciais do owner:
 
 ```
 Login:          empresaxyz
-Senha inicial:  Empresa.190626
+Senha inicial:  empresa.190626
 ```
 
 **Copie essas credenciais** usando o botão "Copiar" — elas não serão exibidas novamente.
@@ -44,16 +75,26 @@ Senha inicial:  Empresa.190626
 A senha provisória é gerada automaticamente com a regra:
 
 ```
-PrimeiraPalavra(nome) + "." + DDMMYY (data de criação)
+primeirapalavra(nome) em MINÚSCULA + "." + DDMMYY (data de criação)
 ```
 
 | Nome da empresa | Senha gerada |
 |----------------|-------------|
-| Damasco Transportes | `Damasco.190626` |
-| XYZ Logística | `XYZ.190626` |
-| João Silva & Cia | `João.190626` |
+| Damasco Transportes | `damasco.190626` |
+| XYZ Logística | `xyz.190626` |
+| INTERIOR LITORAL | `interior.190626` |
 
-> A senha é **provisória**. Oriente o responsável do Sub a trocá-la no primeiro acesso em **Minha Conta → Alterar senha**.
+🚨 **SEMPRE MINÚSCULA, desde 18/08.** Antes a regra copiava a caixa do nome
+cadastrado, então a mesma empresa gerava `Interior.180826` ou
+`interior.180826` conforme quem digitou o cadastro. Quem recebia a senha por
+telefone errava a caixa e tomava 401 — sem mensagem que ajudasse.
+⚠️ **Senhas criadas antes de 18/08 mantêm a caixa antiga**: estão hasheadas e
+não há como reescrevê-las sem gerar senha nova.
+
+> A senha é **provisória e deduzível** — a regra é pública e os dois
+> ingredientes (nome e data de criação) aparecem no painel admin. Ela serve
+> para o primeiro acesso e nada mais. Oriente o responsável do Sub a trocá-la
+> em **Minha Conta → Alterar senha**.
 
 ---
 

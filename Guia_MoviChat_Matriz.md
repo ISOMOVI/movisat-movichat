@@ -82,6 +82,15 @@ Body: { "nome": "...", "login": "...", "weso_key": "...", ...dados opcionais }
 Query: ?batch=true   (inicia backfill histórico de 30 dias em background)
 ```
 
+🚨 **A `weso_key` é OPCIONAL na criação — e o Sub nasce ATIVO de qualquer
+jeito.** Sem chave ele aparece como **PENDENTE** no `/admin/subs/status`, que é
+o estado "aguardando chave", e o login do owner já funciona: dá para validar
+acesso e painel antes de a chave existir. **Não criar com `ativo=false`** — o
+login recusa quem pertence a Sub inativo, com a mesma mensagem genérica de
+senha errada, e o diagnóstico fica impossível pela tela. Nada sincroniza sem a
+chave em nenhum dos dois casos: os jobs filtram
+`ativo = true AND weso_key IS NOT NULL`.
+
 Ao criar, o sistema automaticamente:
 1. Cria o registro do cliente com `ativo=true`
 2. Cria o usuário owner com `is_owner=true`, `login` igual ao login do cliente
@@ -95,19 +104,24 @@ Ao criar, o sistema automaticamente:
   "nome": "Empresa XYZ",
   "login": "empresaxyz",
   "owner_login": "empresaxyz",
-  "owner_senha_provisoria": "Empresa.190626",
+  "owner_senha_provisoria": "empresa.190626",
   "batch_iniciado": true
 }
 ```
 
 ### Regra de senha provisória do owner
 ```
-primeirapalavra(nome).DDMMYY
+primeirapalavra(nome) em MINÚSCULA + "." + DDMMYY
 ```
 Exemplos:
-- `"Damasco Transportes"` → `Damasco.190626`
-- `"XYZ Logística"` → `XYZ.190626`
-- `"João Silva"` → `João.190626`
+- `"Damasco Transportes"` → `damasco.190626`
+- `"XYZ Logística"` → `xyz.190626`
+- `"INTERIOR LITORAL"` → `interior.190626`
+
+🚨 **Minúscula desde 18/08** (`_senha_owner`, em `routers/admin.py`). Antes a
+função copiava a caixa do nome cadastrado, e a mesma empresa gerava senhas
+diferentes conforme quem digitou. Vale também para o reset de
+`/auth/esqueci-senha`. Senhas anteriores a 18/08 mantêm a caixa antiga.
 
 > O DDMMYY é a data de criação. Comunicar ao responsável do Sub e orientar a troca imediata de senha no primeiro acesso.
 

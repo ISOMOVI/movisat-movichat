@@ -25,7 +25,20 @@ pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def _senha_owner(nome: str) -> str:
-    primeira = nome.strip().split()[0]
+    """Senha provisoria do owner: primeirapalavra(nome) em MINUSCULA + .DDMMYY
+
+    🚨 O `.lower()` E A REGRA, decidida em 18/08. Antes a funcao copiava a caixa
+    do nome cadastrado: "Interior Litoral" gerava `Interior.180826` e
+    "interior litoral" gerava `interior.180826` -- a mesma empresa com senhas
+    diferentes conforme quem digitou o cadastro. Quem recebia a senha por
+    telefone errava a caixa e tomava 401, e a rota de login responde a mesma
+    mensagem generica para tudo, entao nao havia como desconfiar.
+
+    ⚠️ Vale tambem para o reset de `/auth/esqueci-senha`, que usa esta funcao.
+    Senhas geradas ANTES desta data continuam com a caixa antiga -- elas estao
+    hasheadas, nao ha como reescreve-las sem gerar senha nova.
+    """
+    primeira = nome.strip().split()[0].lower()
     return f"{primeira}.{date.today().strftime('%d%m%y')}"
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
