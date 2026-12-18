@@ -1,3 +1,5 @@
+> **PROJETO PAUSADO E DESLIGADO em 17/12/2026, por ordem do Iago.** Servico `ia-agente-movichat` parado no supervisor (`autostart=false`, `autorestart=false`; conf original em `/root/ia-agente-movichat.conf.antes_2026-12-17`), site `movichat.movisat.com.br` fora de `/etc/nginx/sites-enabled` (o arquivo segue em `sites-available`), backup diario das 03:30 comentado no crontab (ultimo: `~/backups/movichat/movichat_20261217_0330.sql.gz`). Nada foi apagado: pasta, banco e backups continuam. Saldo da conta DeepSeek no dia: US$ 1,47. Para religar: voltar os dois `auto*` para `true`, `supervisorctl reread && supervisorctl update && supervisorctl start ia-agente-movichat`, recriar o link do site, `nginx -t && systemctl reload nginx`, e descomentar a linha do cron.
+
 # MoviChat — Documento de Execução e Validação
 
 > 🅿️ **PROJETO PAUSADO EM 2026-08-06. RETORNO PREVISTO APÓS 15/08/2026**
